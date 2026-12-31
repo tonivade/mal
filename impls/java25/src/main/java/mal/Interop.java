@@ -26,6 +26,7 @@ import java.lang.reflect.Executable;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Iterator;
@@ -375,13 +376,13 @@ class Interop {
 
       case Class<?> c when c == Double.class -> {
         double converted = value;
-        yield (long) converted == value
+        yield new BigDecimal(converted).compareTo(BigDecimal.valueOf(value)) == 0
             ? Optional.of(converted) : Optional.empty();
       }
 
       case Class<?> c when c == Float.class -> {
         float converted = value;
-        yield (long) converted == value
+        yield new BigDecimal(converted).compareTo(BigDecimal.valueOf(value)) == 0
             ? Optional.of(converted) : Optional.empty();
       }
 

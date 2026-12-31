@@ -31,4 +31,64 @@ class InteropTest {
     assertEquals(9_007_199_254_740_992d,
         Interop.convertNumber(Double.class, 9_007_199_254_740_992L).orElseThrow());
   }
+
+  @Test
+  void rejectsLossyDoubleConversionAtLongMaxValue() {
+    assertTrue(Interop.convertNumber(Double.class, Long.MAX_VALUE).isEmpty());
+  }
+
+  @Test
+  void rejectsLossyFloatConversion() {
+    assertTrue(Interop.convertNumber(Float.class, 16_777_217L).isEmpty());
+  }
+
+  @Test
+  void acceptsExactFloatConversion() {
+    assertEquals(16_777_216f,
+        Interop.convertNumber(Float.class, 16_777_216L).orElseThrow());
+  }
+
+  @Test
+  void acceptsShortMinimumValue() {
+    assertEquals(Short.MIN_VALUE,
+        Interop.convertNumber(Short.class, (long) Short.MIN_VALUE).orElseThrow());
+  }
+
+  @Test
+  void acceptsShortMaximumValue() {
+    assertEquals(Short.MAX_VALUE,
+        Interop.convertNumber(Short.class, (long) Short.MAX_VALUE).orElseThrow());
+  }
+
+  @Test
+  void rejectsShortOverflow() {
+    assertTrue(Interop.convertNumber(Short.class, (long) Short.MAX_VALUE + 1).isEmpty());
+  }
+
+  @Test
+  void rejectsShortUnderflow() {
+    assertTrue(Interop.convertNumber(Short.class, (long) Short.MIN_VALUE - 1).isEmpty());
+  }
+
+  @Test
+  void acceptsByteMinimumValue() {
+    assertEquals(Byte.MIN_VALUE,
+        Interop.convertNumber(Byte.class, (long) Byte.MIN_VALUE).orElseThrow());
+  }
+
+  @Test
+  void acceptsByteMaximumValue() {
+    assertEquals(Byte.MAX_VALUE,
+        Interop.convertNumber(Byte.class, (long) Byte.MAX_VALUE).orElseThrow());
+  }
+
+  @Test
+  void rejectsByteOverflow() {
+    assertTrue(Interop.convertNumber(Byte.class, (long) Byte.MAX_VALUE + 1).isEmpty());
+  }
+
+  @Test
+  void rejectsByteUnderflow() {
+    assertTrue(Interop.convertNumber(Byte.class, (long) Byte.MIN_VALUE - 1).isEmpty());
+  }
 }
