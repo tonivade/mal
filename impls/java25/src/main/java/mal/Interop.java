@@ -223,7 +223,7 @@ class Interop {
       case Collection<?> l -> listToMal(l);
       case Map<?, ?> m -> mapToMal(m);
       case Stream<?> s -> streamToMal(s.iterator());
-      case Object[] a -> listToMal(List.of(a));
+      case Object[] a -> listToMal(Arrays.asList(a));
       case Character c -> string(c.toString());
       case Enum<?> e -> string(e.name());
       case CompletableFuture<?> f -> wrap(f.thenApply(Interop::toMal));

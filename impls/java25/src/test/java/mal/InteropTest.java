@@ -4,7 +4,12 @@
  */
 package mal;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static mal.MalNode.EMPTY_LIST;
+import static mal.MalNode.NIL;
+import static mal.MalNode.listOf;
+import static mal.MalNode.string;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -90,5 +95,21 @@ class InteropTest {
   @Test
   void rejectsByteUnderflow() {
     assertTrue(Interop.convertNumber(Byte.class, (long) Byte.MIN_VALUE - 1).isEmpty());
+  }
+
+  @Test
+  void convertsObjectArrayWithNullValues() {
+    var result = Interop.toMal(new Object[] {"a", null, "b"});
+
+    assertEquals(
+        listOf(string("a"), NIL, string("b")),
+        result);
+  }
+
+  @Test
+  void convertsEmptyObjectArray() {
+    var result = Interop.toMal(new Object[0]);
+
+    assertEquals(EMPTY_LIST, result);
   }
 }
