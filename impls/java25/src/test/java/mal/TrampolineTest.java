@@ -6,9 +6,11 @@ package mal;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.Test;
 import org.pcollections.TreePVector;
@@ -121,6 +123,21 @@ class TrampolineTest {
       );
 
     assertEquals(TreePVector.from(List.of(1, 2, 3)), trampolines.run());
+  }
+
+  @Test
+  void recoverDoesNotCatchInterrupted() {
+    var recovered = new AtomicBoolean(false);
+
+    var trampoline = Trampoline.<Integer>more(() -> {
+      throw new Trampoline.Interrupted();
+    }).recover(_ -> {
+      recovered.set(true);
+      return Trampoline.done(42);
+    });
+
+    assertThrows(Trampoline.Interrupted.class, trampoline::run);
+    assertFalse(recovered.get());
   }
 
   @Test

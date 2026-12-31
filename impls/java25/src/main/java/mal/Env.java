@@ -152,6 +152,8 @@ sealed abstract class Env {
     }
 
     private void bind(MalSequence binds, MalSequence exprs) {
+      validateBinds(binds);
+
       var i = binds.iterator();
       var j = exprs.iterator();
 
@@ -159,10 +161,9 @@ sealed abstract class Env {
         var bind = (MalSymbol) i.next();
 
         if (bind.name().equals("&")) {
-          if (!i.hasNext()) {
-            throw new MalException("invalid parameters: & must be followed by a symbol");
-          }
+          // validateBinds guarantees that the next item exists and is a symbol
           bind = (MalSymbol) i.next();
+
           List<MalNode> list = new ArrayList<>();
           while (j.hasNext()) {
             list.add(j.next());
@@ -177,6 +178,38 @@ sealed abstract class Env {
 
       if (j.hasNext()) {
         throw new MalException("too many args: expected " + binds.size() + " but got " + exprs.size());
+      }
+    }
+
+    private static void validateBinds(MalSequence binds) {
+      int size = binds.size();
+
+      for (int index = 0; index < size; index++) {
+        var parameter = binds.get(index);
+
+        var symbol = switch (parameter) {
+          case MalSymbol s -> s;
+          default -> throw new MalException("invalid parameters: expected a symbol");
+        };
+
+        if (symbol.name().equals("&")) {
+          // & must be followed by exactly one final rest parameter
+          if (index != size - 2) {
+            throw new MalException("invalid parameters: & must be followed by a final symbol");
+          }
+
+          var rest = binds.get(index + 1);
+          var restSymbol = switch (rest) {
+            case MalSymbol s -> s;
+            default -> throw new MalException("invalid parameters: & must be followed by a symbol");
+          };
+
+          if (restSymbol.name().equals("&")) {
+            throw new MalException("invalid parameters: & must be followed by a symbol");
+          }
+
+          break;
+        }
       }
     }
   }

@@ -26,6 +26,7 @@ import java.lang.reflect.Executable;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Iterator;
@@ -222,7 +223,7 @@ class Interop {
       case Collection<?> l -> listToMal(l);
       case Map<?, ?> m -> mapToMal(m);
       case Stream<?> s -> streamToMal(s.iterator());
-      case Object[] a -> listToMal(List.of(a));
+      case Object[] a -> listToMal(Arrays.asList(a));
       case Character c -> string(c.toString());
       case Enum<?> e -> string(e.name());
       case CompletableFuture<?> f -> wrap(f.thenApply(Interop::toMal));
@@ -356,23 +357,37 @@ class Interop {
     return toStream(seq).toList();
   }
 
-  private static Optional<Object> convertNumber(Class<?> boxed, Number n) {
-    if (boxed == Integer.class) {
-      return Optional.of(n.intValue());
-    }
-    if (boxed == Short.class) {
-      return Optional.of(n.shortValue());
-    }
-    if (boxed == Byte.class) {
-      return Optional.of(n.byteValue());
-    }
-    if (boxed == Double.class) {
-      return Optional.of(n.doubleValue());
-    }
-    if (boxed == Float.class) {
-      return Optional.of(n.floatValue());
-    }
-    return Optional.empty();
+  // visible for testing
+  static Optional<Object> convertNumber(Class<?> boxed, Number n) {
+    long value = n.longValue();
+
+    return switch (boxed) {
+      case Class<?> c when c == Integer.class ->
+        value >= Integer.MIN_VALUE && value <= Integer.MAX_VALUE
+            ? Optional.of((int) value) : Optional.empty();
+
+      case Class<?> c when c == Short.class ->
+        value >= Short.MIN_VALUE && value <= Short.MAX_VALUE
+            ? Optional.of((short) value) : Optional.empty();
+
+      case Class<?> c when c == Byte.class ->
+        value >= Byte.MIN_VALUE && value <= Byte.MAX_VALUE
+            ? Optional.of((byte) value) : Optional.empty();
+
+      case Class<?> c when c == Double.class -> {
+        double converted = value;
+        yield new BigDecimal(converted).compareTo(BigDecimal.valueOf(value)) == 0
+            ? Optional.of(converted) : Optional.empty();
+      }
+
+      case Class<?> c when c == Float.class -> {
+        float converted = value;
+        yield new BigDecimal(converted).compareTo(BigDecimal.valueOf(value)) == 0
+            ? Optional.of(converted) : Optional.empty();
+      }
+
+      default -> Optional.empty();
+    };
   }
 
   private static Optional<Object> convertArray(Class<?> componentType, List<?> list) {

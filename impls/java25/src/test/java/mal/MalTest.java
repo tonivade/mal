@@ -584,6 +584,16 @@ class MalTest {
     // Quasiquote and environments
     assertEquals("0", Step7.rep("(let* (x 0) (quasiquote (unquote x)))"));
 
+    // Testing malformed unquote
+    assertThrows(MalException.class, () -> Step7.rep("(quasiquote (unquote))"));
+    assertThrows(MalException.class, () -> Step7.rep("(quasiquote (unquote 1 2))"));
+    assertThrows(MalException.class, () -> Step7.rep("(quasiquote ((unquote)))"));
+    assertThrows(MalException.class, () -> Step7.rep("(quasiquote ((unquote 1 2)))"));
+
+    // Testing malformed splice-unquote
+    assertThrows(MalException.class, () -> Step7.rep("(quasiquote ((splice-unquote)))"));
+    assertThrows(MalException.class, () -> Step7.rep("(quasiquote ((splice-unquote 1 2)))"));
+
     // Testing splice-unquote
     Step7.rep("(def! c (quote (1 \"b\" \"d\")))");
     assertEquals("(1 c 3)", Step7.rep("(quasiquote (1 c 3))"));
@@ -1131,10 +1141,10 @@ class MalTest {
     assertEquals("([:a \"A\"] [:b \"B\"])", StepA.rep("(concat {:a \"A\" :b \"B\"})"));
     assertEquals("([:a \"A\"] [:b \"B\"] [:c \"C\"])", StepA.rep("(concat {:a \"A\" :b \"B\"} {:c \"C\"})"));
 
-    assertThrows(ArithmeticException.class, () -> StepA.rep("(+ 9223372036854775807 1)"));
-    assertThrows(ArithmeticException.class, () -> StepA.rep("(- -9223372036854775808 1)"));
-    assertThrows(ArithmeticException.class, () -> StepA.rep("(* 9223372036854775807 2)"));
-    assertThrows(ArithmeticException.class, () -> StepA.rep("(/ -9223372036854775808 -1)"));
+    assertThrows(MalException.class, () -> StepA.rep("(+ 9223372036854775807 1)"));
+    assertThrows(MalException.class, () -> StepA.rep("(- -9223372036854775808 1)"));
+    assertThrows(MalException.class, () -> StepA.rep("(* 9223372036854775807 2)"));
+    assertThrows(MalException.class, () -> StepA.rep("(/ -9223372036854775808 -1)"));
 
     assertEquals("\"boom\"", StepA.rep("(try* (/ -9223372036854775808 -1) (catch* e \"boom\"))"));
   }
