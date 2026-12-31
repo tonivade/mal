@@ -187,9 +187,10 @@ sealed abstract class Env {
       for (int index = 0; index < size; index++) {
         var parameter = binds.get(index);
 
-        if (!(parameter instanceof MalSymbol symbol)) {
-          throw new MalException("invalid parameters: expected a symbol");
-        }
+        var symbol = switch (parameter) {
+          case MalSymbol s -> s;
+          default -> throw new MalException("invalid parameters: expected a symbol");
+        };
 
         if (symbol.name().equals("&")) {
           // & must be followed by exactly one final rest parameter
