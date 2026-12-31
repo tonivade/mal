@@ -48,7 +48,7 @@ class EnvTest {
   }
 
   @Test
-  void rejectsAndpersandVariadicSymbol() {
+  void rejectsAmpersandAsVariadicParameter() {
     assertThrows(MalException.class,
         () -> Env.local(Env.DEFAULT, listOf(symbol("&"), symbol("&")), listOf()));
   }
