@@ -199,7 +199,12 @@ sealed abstract class Env {
           }
 
           var rest = binds.get(index + 1);
-          if (!(rest instanceof MalSymbol restSymbol) || restSymbol.name().equals("&")) {
+          var restSymbol = switch (rest) {
+            case MalSymbol s -> s;
+            default -> throw new MalException("invalid parameters: & must be followed by a symbol");
+          };
+
+          if (restSymbol.name().equals("&")) {
             throw new MalException("invalid parameters: & must be followed by a symbol");
           }
 
