@@ -7,8 +7,10 @@ package mal;
 import static java.util.Objects.requireNonNull;
 import static mal.Trampoline.done;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Deque;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -904,31 +906,53 @@ public sealed interface MalNode {
   }
 
   static boolean equals(MalNode first, MalNode second) {
-    if (first instanceof MalSequence a && second instanceof MalSequence b) {
-      var i = a.iterator();
-      var j = b.iterator();
-      while (i.hasNext() && j.hasNext()) {
-        if (!equals(i.next(), j.next())) {
+    record NodePair(MalNode first, MalNode second) {}
+
+    Deque<NodePair> pending = new ArrayDeque<>();
+    pending.push(new NodePair(first, second));
+
+    while (!pending.isEmpty()) {
+      var pair = pending.pop();
+      var a = pair.first();
+      var b = pair.second();
+
+      if (a instanceof MalSequence seqA && b instanceof MalSequence seqB) {
+        var i = seqA.iterator();
+        var j = seqB.iterator();
+
+        while (i.hasNext() && j.hasNext()) {
+          pending.push(new NodePair(i.next(), j.next()));
+        }
+
+        if (i.hasNext() || j.hasNext()) {
           return false;
         }
+
+        continue;
       }
-      return i.hasNext() == j.hasNext();
-    }
-    if (first instanceof MalMap a && second instanceof MalMap b) {
-      if (a.size() != b.size()) {
-        return false;
-      }
-      if (!a.keys().equals(b.keys())) {
-        return false;
-      }
-      for (var key : a.keys()) {
-        if (!equals(a.get(key), b.get(key))) {
+
+      if (a instanceof MalMap mapA && b instanceof MalMap mapB) {
+        if (mapA.size() != mapB.size()) {
           return false;
         }
+
+        if (!mapA.keys().equals(mapB.keys())) {
+          return false;
+        }
+
+        for (var key : mapA.keys()) {
+          pending.push(new NodePair(mapA.get(key), mapB.get(key)));
+        }
+
+        continue;
       }
-      return true;
+
+      if (!Objects.equals(a, b)) {
+        return false;
+      }
     }
-    return Objects.equals(first, second);
+
+    return true;
   }
 
   // cons and lazy-seqs have to be walked to collect their elements
