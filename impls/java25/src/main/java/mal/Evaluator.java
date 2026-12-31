@@ -15,7 +15,6 @@ import static mal.MalNode.QUOTE;
 import static mal.MalNode.SPLICE_UNQUOTE;
 import static mal.MalNode.UNQUOTE;
 import static mal.MalNode.VEC;
-import static mal.MalNode.error;
 import static mal.MalNode.fork;
 import static mal.MalNode.function;
 import static mal.MalNode.lazy;
@@ -241,10 +240,12 @@ class Evaluator {
     }
     var binding = symbolAt(catchForm, 1);
     return more(() -> safeEval(body, env)).recover(e -> {
-      MalNode thrown = e instanceof MalException me ? me.getNode() : error(e);
-      var newEnv = Env.local(env);
-      newEnv.set(binding, thrown);
-      return safeEval(catchForm.get(2), newEnv);
+      if (e instanceof MalException me) {
+        var newEnv = Env.local(env);
+        newEnv.set(binding, me.getNode());
+        return safeEval(catchForm.get(2), newEnv);
+      }
+      throw e;
     });
   }
 
