@@ -14,6 +14,22 @@ import org.junit.jupiter.api.Test;
 class EnvTest {
 
   @Test
+  void acceptsVariadicParameters() {
+    assertDoesNotThrow(() ->
+        Env.local(Env.DEFAULT,
+            listOf(symbol("a"), symbol("&"), symbol("rest")),
+            listOf(number(1), number(2), number(3))));
+  }
+
+  @Test
+  void acceptsRegularParameters() {
+    assertDoesNotThrow(() ->
+        Env.local(Env.DEFAULT,
+            listOf(symbol("a"), symbol("b")),
+            listOf(number(1), number(2))));
+  }
+
+  @Test
   void rejectsNonSymbolParameters() {
     assertThrows(MalException.class,
         () -> Env.local(Env.DEFAULT, listOf(number(1)), listOf()));

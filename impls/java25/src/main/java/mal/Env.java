@@ -202,7 +202,7 @@ sealed abstract class Env {
             throw new MalException("invalid parameters: & must be followed by a symbol");
           }
 
-          return;
+          break;
         }
       }
     }
