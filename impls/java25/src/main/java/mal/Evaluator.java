@@ -381,7 +381,10 @@ class Evaluator {
       case MalMap _ -> done(listOf(QUOTE, value));
       case MalVector vec -> recursiveQuasiquote(vec).map(next -> listOf(VEC, next));
       case MalSequence seq when seq.isEmpty() -> done(value);
-      case MalSequence seq when seq.get(0).equals(UNQUOTE) -> done(seq.get(1));
+      case MalSequence seq when seq.get(0).equals(UNQUOTE) -> {
+        arity(seq, 1, 1);
+        yield done(seq.get(1));
+      }
       case MalSequence seq -> recursiveQuasiquote(seq);
       default -> done(value);
     };
@@ -394,6 +397,7 @@ class Evaluator {
     return more(() -> {
       var element = values.get(0);
       if (element instanceof MalSequence seq && !seq.isEmpty() && seq.get(0).equals(SPLICE_UNQUOTE)) {
+        arity(seq, 1, 1);
         return recursiveQuasiquote(values.tail())
           .map(result -> listOf(CONCAT, seq.get(1), result));
       }

@@ -24,6 +24,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Function;
+import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
 import org.pcollections.HashTreePMap;
@@ -154,23 +155,31 @@ public sealed interface MalNode {
     }
 
     public MalNumber sum(MalNumber other) {
-      return number(Math.addExact(this.value, other.value));
+      return wrapArithmeticException(() -> Math.addExact(this.value, other.value));
     }
 
     public MalNumber sub(MalNumber other) {
-      return number(Math.subtractExact(this.value, other.value));
+      return wrapArithmeticException(() -> Math.subtractExact(this.value, other.value));
     }
 
     public MalNumber mul(MalNumber other) {
-      return number(Math.multiplyExact(this.value, other.value));
+      return wrapArithmeticException(() -> Math.multiplyExact(this.value, other.value));
     }
 
     public MalNumber div(MalNumber other) {
-      return number(Math.divideExact(this.value, other.value));
+      return wrapArithmeticException(() -> Math.divideExact(this.value, other.value));
     }
 
     public MalNumber mod(MalNumber other) {
-      return number(Math.floorMod(this.value, other.value));
+      return wrapArithmeticException(() -> Math.floorMod(this.value, other.value));
+    }
+
+    private MalNumber wrapArithmeticException(LongSupplier supplier) {
+      try {
+        return number(supplier.getAsLong());
+      } catch (ArithmeticException e) {
+        throw new MalException("numeric error", e);
+      }
     }
 
     public boolean gt(MalNumber other) {
