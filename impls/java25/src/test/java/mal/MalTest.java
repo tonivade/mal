@@ -1065,6 +1065,37 @@ class MalTest {
         """));
 
     assertEquals("0", Step9.rep("@calls"));
+
+    Step9.rep("""
+        (def! double-transducer
+            (fn* [rf]
+              (fn* [acc x]
+                (rf acc (* x 2)))))
+            """);
+
+    assertEquals("20", Step9.rep("(transduce double-transducer + 0 [1 2 3 4])"));
+
+    Step9.rep("""
+        (def! evens
+          (fn* [rf]
+            (fn* [acc x]
+              (if (= (% x 2) 0)
+                (rf acc x)
+                acc))))
+            """);
+
+    assertEquals("12", Step9.rep("(transduce evens + 0 [1 2 3 4 5 6])"));
+
+    assertEquals("6", Step9.rep("""
+        (transduce
+          (map (fn* [x] x))
+          (fn* [acc x]
+            (if (> x 3)
+              (reduced acc)
+              (+ acc x)))
+          0
+          [1 2 3 4 5 6])
+        """));
   }
 
   @Test
