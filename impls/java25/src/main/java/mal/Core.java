@@ -462,7 +462,12 @@ interface Core {
   }
 
   private static MalNode takeLazy(long count, MalSequence sequence) {
-    return lazy(() -> takeStep(count, sequence.seq()));
+    return lazy(() -> {
+      if (count == 0) {
+        return EMPTY_LIST;
+      }
+      return takeStep(count, sequence.seq());
+    });
   }
 
   private static MalNode takeStep(long count, MalSequence sequence) {
