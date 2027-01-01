@@ -946,6 +946,26 @@ class MalTest {
 
     assertEquals("7", Step9.rep(
         "(transduce (filter (fn* [x] (> x 2))) + 0 [1 2 3 4])"));
+
+    assertEquals("24", Step9.rep("""
+        (transduce
+          (comp
+            (map (fn* [x] (* x 2)))
+            (filter (fn* [x] (> x 5))))
+          +
+          0
+          [1 2 3 4 5])
+        """));
+
+    assertEquals("0", Step9.rep("""
+        (transduce
+          (comp
+            (filter (fn* [x] (> x 5)))
+            (map (fn* [x] (* x 2))))
+          +
+          0
+          [1 2 3 4 5])
+        """));
   }
 
   @Test

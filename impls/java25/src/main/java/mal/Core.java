@@ -429,23 +429,22 @@ interface Core {
   }
 
   private static MalTransducer filterTransducer(MalWithLambda predicate) {
-    return transducer(reducer ->
-        new Reducer() {
-          @Override
-          public Trampoline<Step> step(MalNode accumulator, MalNode value) {
-            return predicate.apply(listOf(value)).flatMap(result -> {
-              if (Evaluator.isTruthy(result)) {
-                return reducer.step(accumulator, value);
-              }
-              return done(Reducer.next(accumulator));
-            });
+    return transducer(reducer -> new Reducer() {
+      @Override
+      public Trampoline<Step> step(MalNode accumulator, MalNode value) {
+        return predicate.apply(listOf(value)).flatMap(result -> {
+          if (Evaluator.isTruthy(result)) {
+            return reducer.step(accumulator, value);
           }
-
-          @Override
-          public Trampoline<MalNode> complete(MalNode accumulator) {
-            return reducer.complete(accumulator);
-          }
+          return done(Reducer.next(accumulator));
         });
+      }
+
+      @Override
+      public Trampoline<MalNode> complete(MalNode accumulator) {
+        return reducer.complete(accumulator);
+      }
+    });
   }
 
   private static MalNode mapLazy(MalWithLambda function, MalSequence elements) {
@@ -487,9 +486,7 @@ interface Core {
     var accumulator = args.get(2);
     var sequence = toSeq(args.get(3));
 
-    Reducer reducer = (acc, value) ->
-        function.apply(listOf(acc, value))
-            .map(Reducer::next);
+    Reducer reducer = (acc, value) -> function.apply(listOf(acc, value)).map(Reducer::next);
 
     return reduce(sequence, transducer.transducer().apply(reducer), accumulator);
   }
@@ -516,6 +513,20 @@ interface Core {
                 reduce(iterator, reducer, result);
           });
     });
+  }
+
+  static Trampoline<MalNode> comp(MalList args) {
+    var transducers = args.values().stream().map(MalTransducer.class::cast).toList();
+
+    return done(transducer(reducer -> {
+      var result = reducer;
+
+      for (var i = transducers.size() - 1; i >= 0; i--) {
+        result = transducers.get(i).transducer().apply(result);
+      }
+
+      return result;
+    }));
   }
 
   static MalNode isNil(MalList args) {
@@ -744,6 +755,7 @@ interface Core {
     def("map", 1, 2, Core::map),
     def("filter", 1, 2, Core::filter),
     def("transduce", 4, 4, Core::transduce),
+    def("comp", 1, MANY, Core::comp),
     def("nil?", 1, 1, lambda(Core::isNil)),
     def("true?", 1, 1, lambda(Core::isTrue)),
     def("false?", 1, 1, lambda(Core::isFalse)),
