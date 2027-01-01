@@ -19,7 +19,6 @@ import static mal.MalNode.listOf;
 import static mal.MalNode.number;
 import static mal.MalNode.string;
 import static mal.MalNode.toVector;
-import static mal.MalNode.transducer;
 import static mal.MalNode.vector;
 import static mal.MalNode.vectorOf;
 import static mal.Printer.print;
@@ -35,9 +34,11 @@ import java.nio.file.Paths;
 import java.time.Duration;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.function.Function;
 
 import org.pcollections.PMap;
 import org.pcollections.PVector;
+
 import mal.MalNode.MalAtom;
 import mal.MalNode.MalCollection;
 import mal.MalNode.MalConstant;
@@ -51,14 +52,13 @@ import mal.MalNode.MalList;
 import mal.MalNode.MalMacro;
 import mal.MalNode.MalMap;
 import mal.MalNode.MalNumber;
+import mal.MalNode.MalReduced;
 import mal.MalNode.MalSequence;
 import mal.MalNode.MalString;
 import mal.MalNode.MalSymbol;
-import mal.MalNode.MalTransducer;
 import mal.MalNode.MalVector;
 import mal.MalNode.MalWithLambda;
 import mal.MalNode.MalWrapper;
-import mal.Reducer.Step;
 
 interface Core {
 
@@ -393,7 +393,14 @@ interface Core {
     var function = (MalWithLambda) args.get(0);
 
     if (args.size() == 1) {
-      return done(Transducer.map(function));
+      return done(transducer(rf ->
+          function(stepArgs -> {
+            var acc = stepArgs.get(0);
+            var value = stepArgs.get(1);
+
+            return function.apply(listOf(value)).flatMap(mapped ->
+                rf.apply(listOf(acc, mapped)));
+          })));
     }
 
     var seq = toSeq(args.get(1));
@@ -407,7 +414,18 @@ interface Core {
     var predicate = (MalWithLambda) args.get(0);
 
     if (args.size() == 1) {
-      return done(Transducer.filter(predicate));
+      return done(transducer(rf ->
+          function(stepArgs -> {
+            var acc = stepArgs.get(0);
+            var value = stepArgs.get(1);
+
+            return predicate.apply(listOf(value)).flatMap(result -> {
+              if (Evaluator.isTruthy(result)) {
+                return rf.apply(listOf(acc, value));
+              }
+              return done(acc);
+            });
+          })));
     }
 
     var sequence = toSeq(args.get(1));
@@ -456,7 +474,32 @@ interface Core {
     }
 
     if (args.size() == 1) {
-      return done(Transducer.take(count));
+      return done(transducer(rf -> {
+        if (count == 0) {
+          return MalNode.reduced(NIL);
+        }
+
+        var remaining = MalNode.atom(number(count));
+
+        return function(stepArgs -> {
+          var acc = stepArgs.get(0);
+          var value = stepArgs.get(1);
+          var left = ((MalNumber) remaining.getValue()).asLong();
+
+          if (left == 0) {
+            return done(MalNode.reduced(acc));
+          }
+
+          remaining.setValue(number(left - 1));
+
+          return rf.apply(listOf(acc, value)).map(result -> {
+            if (left == 1 && !(result instanceof MalReduced)) {
+              return MalNode.reduced(result);
+            }
+            return result;
+          });
+        });
+      }));
     }
 
     return done(takeLazy(count, toSeq(args.get(1))));
@@ -482,55 +525,58 @@ interface Core {
   }
 
   static Trampoline<MalNode> transduce(MalList args) {
-    var transducer = (MalTransducer) args.get(0);
-    var function = (MalWithLambda) args.get(1);
+    var transducer = (MalWithLambda) args.get(0);
+    var reducingFunction = (MalWithLambda) args.get(1);
     var accumulator = args.get(2);
     var sequence = toSeq(args.get(3));
 
-    Reducer reducer = (acc, value) -> function.apply(listOf(acc, value)).map(Reducer::next);
+    var reducer = function(stepArgs ->
+        reducingFunction.apply(stepArgs));
 
-    return reduce(sequence, transducer.transducer().apply(reducer), accumulator);
-  }
-
-  private static Trampoline<MalNode> reduce(
-      MalSequence sequence, Reducer reducer, MalNode accumulator) {
-
-    return reducer.start(accumulator).flatMap(step ->
-        switch (step) {
-          case Step.Stop(var result) ->
-              reducer.complete(result);
-          case Step.Next(var result) ->
-              more(() -> reduce(sequence.iterator(), reducer, result));
+    return transducer.apply(listOf(reducer)).flatMap(transformed ->
+        switch (transformed) {
+          case MalReduced _ -> done(accumulator);
+          case MalWithLambda reducing ->
+              reduce(sequence.iterator(), reducing, accumulator);
+          default -> throw new MalException(
+              "transduce: invalid transducer result");
         });
   }
 
   private static Trampoline<MalNode> reduce(
-      Iterator<MalNode> iterator, Reducer reducer, MalNode accumulator) {
+      Iterator<MalNode> iterator,
+      MalWithLambda reducer,
+      MalNode accumulator) {
+
     return more(() -> {
       if (!iterator.hasNext()) {
-        return reducer.complete(accumulator);
+        return done(accumulator);
       }
 
       var value = iterator.next();
 
-      return reducer.step(accumulator, value).flatMap(step ->
-          switch (step) {
-            case Step.Stop(var result) ->
-                reducer.complete(result);
-            case Step.Next(var result) ->
-                reduce(iterator, reducer, result);
+      return reducer.apply(listOf(accumulator, value)).flatMap(result ->
+          switch (result) {
+            case MalReduced(var v) -> done(v);
+            default -> reduce(iterator, reducer, result);
           });
     });
   }
 
   static Trampoline<MalNode> comp(MalList args) {
-    var transducers = args.values().stream().map(MalTransducer.class::cast).toList();
+    var transducers = args.values().stream().map(MalWithLambda.class::cast).toList();
 
     return done(transducer(reducer -> {
-      var result = reducer;
+      MalNode result = reducer;
 
       for (var i = transducers.size() - 1; i >= 0; i--) {
-        result = transducers.get(i).transducer().apply(result);
+        if (result instanceof MalReduced) {
+          return result;
+        }
+
+        result = transducers.get(i)
+            .apply(listOf((MalWithLambda) result))
+            .run();
       }
 
       return result;
@@ -722,6 +768,14 @@ interface Core {
     }
   }
 
+  static MalNode reduced(MalList args) {
+    return MalNode.reduced(args.get(0));
+  }
+
+  static MalNode isReduced(MalList args) {
+    return bool(args.get(0) instanceof MalReduced);
+  }
+
   // max number of arguments for functions that accept any number of them
   int MANY = Integer.MAX_VALUE;
 
@@ -796,7 +850,9 @@ interface Core {
     def("join", 1, 1, lambda(Core::join)),
     def("cancel", 1, 1, lambda(Core::cancel)),
     def("sleep", 1, 1, lambda(Core::sleep)),
-    def("instance?", 2, 2, lambda(Core::isInstance))
+    def("instance?", 2, 2, lambda(Core::isInstance)),
+    def("reduced", 1, 1, lambda(Core::reduced)),
+    def("reduced?", 1, 1, lambda(Core::isReduced))
   );
 
   // checks the number of arguments, and reports wrong argument types as a mal error
@@ -848,7 +904,7 @@ interface Core {
       case MalFiber _ -> "fiber";
       case MalWrapper _ -> "object";
       case MalError _ -> "error";
-      case MalTransducer _ -> "transducer";
+      case MalReduced _ -> "reduced";
     };
   }
 
@@ -872,5 +928,12 @@ interface Core {
 
   private static MalVector entryToVector(Map.Entry<MalKey, MalNode> entry) {
     return vectorOf(entry.getKey(), entry.getValue());
+  }
+
+  private static MalFunction transducer(Function<MalWithLambda, MalNode> transform) {
+    return function(rfArgs -> {
+      var rf = (MalWithLambda) rfArgs.get(0);
+      return done(transform.apply(rf));
+    });
   }
 }

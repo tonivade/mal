@@ -787,15 +787,20 @@ public sealed interface MalNode {
     }
   }
 
-  record MalTransducer(Transducer transducer, MalNode meta) implements MalNode {
+  record MalReduced(MalNode value) implements MalNode {
 
-    public MalTransducer {
-      requireNonNull(transducer);
+    public MalReduced {
+      requireNonNull(value);
     }
 
     @Override
-    public MalTransducer withMeta(MalNode meta) {
-      return new MalTransducer(transducer, meta);
+    public MalNode meta() {
+      return NIL;
+    }
+
+    @Override
+    public MalNode withMeta(MalNode meta) {
+      throw new MalException("with-meta: not supported for reduced");
     }
   }
 
@@ -925,8 +930,8 @@ public sealed interface MalNode {
     return new MalFunction(lambda, NIL);
   }
 
-  static MalTransducer transducer(Transducer transducer) {
-    return new MalTransducer(transducer, NIL);
+  static MalReduced reduced(MalNode value) {
+    return new MalReduced(value);
   }
 
   static boolean equals(MalNode first, MalNode second) {
