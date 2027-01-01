@@ -7,11 +7,17 @@ package mal;
 import static mal.MalNode.EMPTY_LIST;
 import static mal.MalNode.NIL;
 import static mal.MalNode.listOf;
+import static mal.MalNode.number;
 import static mal.MalNode.string;
+import static mal.MalNode.wrap;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+
+import mal.MalNode.MalWrapper;
 
 class InteropTest {
 
@@ -111,5 +117,116 @@ class InteropTest {
     var result = Interop.toMal(new Object[0]);
 
     assertEquals(EMPTY_LIST, result);
+  }
+
+  @Test
+  void invokesStaticMethod() {
+    var method = Interop.method(Fixture.class, "sum", 2);
+
+    var result = method.apply(listOf(number(10), number(20))).run();
+
+    assertEquals(number(30), result);
+  }
+
+  @Test
+  void invokesInstanceMethod() {
+    var fixture = new Fixture("hello");
+    var method = Interop.method(Fixture.class, "prefix", 1);
+
+    var result = method.apply(listOf(wrap(fixture), string("world"))).run();
+
+    assertEquals(string("hello world"), result);
+  }
+
+  @Test
+  void selectsCorrectOverloadForNumber() {
+    var method = Interop.method(Fixture.class, "describe", 1);
+
+    var result = method.apply(listOf(number(42))).run();
+
+    assertEquals(string("number:42"), result);
+  }
+
+  @Test
+  void selectsCorrectOverloadForString() {
+    var method = Interop.method(Fixture.class, "describe", 1);
+
+    var result = method.apply(listOf(string("hello"))).run();
+
+    assertEquals(string("string:hello"), result);
+  }
+
+  @Test
+  void invokesConstructor() {
+    var constructor = Interop.constructor(Fixture.class, 1);
+
+    var result = constructor.apply(listOf(string("created"))).run();
+
+    var wrapper = assertInstanceOf(MalWrapper.class, result);
+    var fixture = assertInstanceOf(Fixture.class, wrapper.value());
+
+    assertEquals("created", fixture.prefix);
+  }
+
+  @Test
+  void invokesNoArgumentConstructor() {
+    var constructor = Interop.constructor(Fixture.class, 0);
+
+    var result = constructor.apply(EMPTY_LIST).run();
+
+    var wrapper = assertInstanceOf(MalWrapper.class, result);
+    var fixture = assertInstanceOf(Fixture.class, wrapper.value());
+
+    assertEquals("default", fixture.prefix);
+  }
+
+  @Test
+  void throwsWhenMethodDoesNotExist() {
+    assertThrows(MalException.class,
+        () -> Interop.method(Fixture.class, "missing", 0));
+  }
+
+  @Test
+  void throwsWhenConstructorDoesNotExist() {
+    assertThrows(MalException.class,
+        () -> Interop.constructor(Fixture.class, 2));
+  }
+
+  @Test
+  void reusesCachedMethod() {
+    var first = Interop.method(Fixture.class, "sum", 2);
+    var second = Interop.method(Fixture.class, "sum", 2);
+
+    assertEquals(number(3), first.apply(listOf(number(1), number(2))).run());
+    assertEquals(number(7), second.apply(listOf(number(3), number(4))).run());
+  }
+
+  static class Fixture {
+
+    private final String prefix;
+
+    Fixture() {
+      this("default");
+    }
+
+    Fixture(String prefix) {
+      this.prefix = prefix;
+    }
+
+    static int sum(int first, int second) {
+      return first + second;
+    }
+
+    String prefix(String suffix) {
+      return prefix + " " + suffix;
+    }
+
+    static String describe(int value) {
+      return "number:" + value;
+    }
+
+    static String describe(String value) {
+      return "string:" + value;
+    }
   }
 }

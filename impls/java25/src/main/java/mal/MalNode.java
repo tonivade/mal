@@ -85,7 +85,7 @@ public sealed interface MalNode {
     T value();
 
     default Trampoline<MalNode> call(String name, MalSequence args) {
-      var lambda = Interop.method(value().getClass().getName(), name, args.size());
+      var lambda = Interop.method(value().getClass(), name, args.size());
       return lambda.apply(toList(args.cons(this)));
     }
   }

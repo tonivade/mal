@@ -278,19 +278,21 @@ class Evaluator {
 
   private static Trampoline<MalNode> evalImport(MalSequence form, Env env) {
     arity(form, 2, 3);
-    var clazz = symbolAt(form, 1);
+    var type = symbolAt(form, 1);
+    var clazz = Interop.resolveClass(type.name());
     var method = symbolAt(form, 2);
     int numberOfArgs = getNumberOfArguments(form);
-    var function = function(Interop.method(clazz.name(), method.name(), numberOfArgs));
-    env.set(methodName(clazz.name(), method.name(), numberOfArgs), function);
+    var function = function(Interop.method(clazz, method.name(), numberOfArgs));
+    env.set(methodName(clazz.getName(), method.name(), numberOfArgs), function);
     return done(function);
   }
 
   private static Trampoline<MalNode> evalNew(MalSequence form, Env env) {
-    var clazz = symbolAt(form, 1);
+    var type = symbolAt(form, 1);
+    var clazz = Interop.resolveClass(type.name());
     return traverse(form.tail().tail(), m -> safeEval(m, env))
       .flatMap(args -> {
-        var lambda = Interop.constructor(clazz.name(), args.size());
+        var lambda = Interop.constructor(clazz, args.size());
         return lambda.apply(list(args));
       });
   }

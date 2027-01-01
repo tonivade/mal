@@ -59,39 +59,53 @@ import mal.MalNode.MalWrapper;
 
 class Interop {
 
-  private static final Map<String, Map<String, Map<Integer, MalLambda>>> CACHE = new ConcurrentHashMap<>();
+  private static final ClassValue<Map<String, Map<Integer, MalLambda>>> CACHE = new ClassValue<>() {
+        @Override
+        protected Map<String, Map<Integer, MalLambda>> computeValue(Class<?> type) {
+          return new ConcurrentHashMap<>();
+        }
+      };
 
-  static MalLambda method(String clazz, String name, int numberOfArgs) {
+  static Class<?> resolveClass(String clazz) {
+    try {
+      return Class.forName(clazz);
+    } catch (ClassNotFoundException e) {
+      throw new MalException("class not found " + clazz, e);
+    } catch (LinkageError e) {
+      throw new MalException(
+          "error resolving " + clazz + ": " + e.getClass().getSimpleName(), e);
+    }
+  }
+
+  static MalLambda method(Class<?> clazz, String name, int numberOfArgs) {
     return CACHE
-        .computeIfAbsent(clazz, _ -> new ConcurrentHashMap<>())
+        .get(clazz)
         .computeIfAbsent(name, _ -> new ConcurrentHashMap<>())
         .computeIfAbsent(numberOfArgs, _ -> methodNonCached(clazz, name, numberOfArgs));
   }
 
-  private static MalLambda methodNonCached(String clazz, String name, int numberOfArgs) {
-    var methods = resolve(clazz + "." + name,
-        () -> getClass(clazz).map(c -> getMethods(c, name, numberOfArgs)).orElse(List.of()));
+  private static MalLambda methodNonCached(Class<?> clazz, String name, int numberOfArgs) {
+    var methods = resolve(clazz.getName() + "." + name, () -> getMethods(clazz, name, numberOfArgs));
     if (methods.isEmpty()) {
       throw new MalException("method not found " + clazz + "." + name);
     }
-    return args -> invoke(clazz + "." + name, methods, toArgs(args), Interop::toMal);
+    return args -> invoke(clazz.getName() + "." + name, methods, toArgs(args), Interop::toMal);
   }
 
-  static MalLambda constructor(String clazz, int numberOfArgs) {
+  static MalLambda constructor(Class<?> clazz, int numberOfArgs) {
     return CACHE
-        .computeIfAbsent(clazz, _ -> new ConcurrentHashMap<>())
+        .get(clazz)
         .computeIfAbsent("<init>", _ -> new ConcurrentHashMap<>())
         .computeIfAbsent(numberOfArgs, _ -> constructorNonCached(clazz, numberOfArgs));
   }
 
-  private static MalLambda constructorNonCached(String clazz, int numberOfArgs) {
-    var constructors = resolve(clazz + ".<init>",
-        ()  -> getClass(clazz).map(c -> getConstructors(c, numberOfArgs)).orElse(List.of()));
+  private static MalLambda constructorNonCached(Class<?> clazz, int numberOfArgs) {
+    var constructors = resolve(clazz.getName() + ".<init>", ()  -> getConstructors(clazz, numberOfArgs));
     if (constructors.isEmpty()) {
       throw new MalException("constructor not found for class " + clazz);
     }
     // a new object is always wrapped, even a list or a string
-    return args -> invoke(clazz + ".<init>", constructors, toArgs(args), MalNode::wrap);
+    return args -> invoke(clazz.getName() + ".<init>", constructors, toArgs(args), MalNode::wrap);
   }
 
   private static <T> T resolve(String name, Supplier<T> resolver) {
@@ -271,14 +285,6 @@ class Interop {
     return Stream.of(declared, interfaces, superclass).flatMap(identity()).toList();
   }
 
-  private static Optional<Class<?>> getClass(String clazz) {
-    try {
-      return Optional.of(Class.forName(clazz));
-    } catch (ClassNotFoundException e) {
-      return Optional.empty();
-    }
-  }
-
   private static Object[] toArgs(MalList args) {
     var arguments = new Object[args.size()];
     for (int i = 0; i < args.size(); i++) {
@@ -443,7 +449,7 @@ class Interop {
   // a plain loop instead of a collector, so nil values are kept as null entries; keywords
   // become strings, so :a and "a" would be the same java key
   private static Map<Object, Object> mapToJava(Map<MalKey, MalNode> map) {
-    var result = new LinkedHashMap<Object, Object>();
+    var result = new LinkedHashMap<>();
     for (var entry : map.entrySet()) {
       var key = toJava(entry.getKey());
       if (result.containsKey(key)) {
