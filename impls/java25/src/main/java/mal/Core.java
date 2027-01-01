@@ -574,9 +574,7 @@ interface Core {
           return result;
         }
 
-        result = current
-            .apply(listOf((MalWithLambda) result))
-            .run();
+        result = current.apply(listOf((MalWithLambda) result)).run();
       }
 
       return result;
