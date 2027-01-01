@@ -20,6 +20,12 @@ interface Transducer {
 
   static MalTransducer map(MalWithLambda function) {
     return transducer(reducer -> new Reducer() {
+
+      @Override
+      public Trampoline<Step> start(MalNode accumulator) {
+        return reducer.start(accumulator);
+      }
+
       @Override
       public Trampoline<Step> step(MalNode accumulator, MalNode value) {
         return function.apply(listOf(value)).flatMap(mapped -> reducer.step(accumulator, mapped));
@@ -34,6 +40,12 @@ interface Transducer {
 
   static MalTransducer filter(MalWithLambda predicate) {
     return transducer(reducer -> new Reducer() {
+
+      @Override
+      public Trampoline<Step> start(MalNode accumulator) {
+        return reducer.start(accumulator);
+      }
+
       @Override
       public Trampoline<Step> step(MalNode accumulator, MalNode value) {
         return predicate.apply(listOf(value)).flatMap(result -> {
@@ -55,6 +67,14 @@ interface Transducer {
     return transducer(reducer -> new Reducer() {
 
       private long remaining = count;
+
+      @Override
+      public Trampoline<Step> start(MalNode accumulator) {
+        if (remaining == 0) {
+          return done(stop(accumulator));
+        }
+        return reducer.start(accumulator);
+      }
 
       @Override
       public Trampoline<Step> step(MalNode accumulator, MalNode value) {

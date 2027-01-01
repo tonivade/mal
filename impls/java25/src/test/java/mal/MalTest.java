@@ -1022,6 +1022,24 @@ class MalTest {
           0
           [1 2 3 4 5])
         """));
+
+
+    Step9.rep("(def! calls (atom 0))");
+
+    assertEquals("0", Step9.rep("""
+        (transduce
+          (comp
+            (map (fn* [x]
+              (do
+                (swap! calls (fn* [n] (+ n 1)))
+                x)))
+            (take 0))
+          +
+          0
+          [1 2 3])
+        """));
+
+    assertEquals("0", Step9.rep("@calls"));
   }
 
   @Test

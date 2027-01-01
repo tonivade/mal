@@ -21,6 +21,10 @@ interface Reducer {
     return new Step.Next(value);
   }
 
+  default Trampoline<Step> start(MalNode accumulator) {
+    return Trampoline.done(next(accumulator));
+  }
+
   Trampoline<Step> step(MalNode accumulator, MalNode value);
 
   default Trampoline<MalNode> complete(MalNode accumulator) {

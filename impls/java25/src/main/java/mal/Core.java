@@ -58,6 +58,7 @@ import mal.MalNode.MalTransducer;
 import mal.MalNode.MalVector;
 import mal.MalNode.MalWithLambda;
 import mal.MalNode.MalWrapper;
+import mal.Reducer.Step;
 
 interface Core {
 
@@ -493,7 +494,14 @@ interface Core {
 
   private static Trampoline<MalNode> reduce(
       MalSequence sequence, Reducer reducer, MalNode accumulator) {
-    return more(() -> reduce(sequence.iterator(), reducer, accumulator));
+
+    return reducer.start(accumulator).flatMap(step ->
+        switch (step) {
+          case Step.Stop(var result) ->
+              reducer.complete(result);
+          case Step.Next(var result) ->
+              more(() -> reduce(sequence.iterator(), reducer, result));
+        });
   }
 
   private static Trampoline<MalNode> reduce(
@@ -507,9 +515,9 @@ interface Core {
 
       return reducer.step(accumulator, value).flatMap(step ->
           switch (step) {
-            case Reducer.Step.Stop(var result) ->
+            case Step.Stop(var result) ->
                 reducer.complete(result);
-            case Reducer.Step.Next(var result) ->
+            case Step.Next(var result) ->
                 reduce(iterator, reducer, result);
           });
     });
