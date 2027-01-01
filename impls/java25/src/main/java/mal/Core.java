@@ -454,7 +454,25 @@ interface Core {
       throw new MalException("take: count must be non-negative");
     }
 
-    return done(Transducer.take(count));
+    if (args.size() == 1) {
+      return done(Transducer.take(count));
+    }
+
+    return done(takeLazy(count, toSeq(args.get(1))));
+  }
+
+  private static MalNode takeLazy(long count, MalSequence sequence) {
+    return lazy(() -> takeStep(count, sequence.seq()));
+  }
+
+  private static MalNode takeStep(long count, MalSequence sequence) {
+    if (count <= 0 || sequence == null) {
+      return EMPTY_LIST;
+    }
+
+    return MalNode.cons(
+        sequence.head(),
+        (MalSequence) takeLazy(count - 1, sequence.tail()));
   }
 
   static Trampoline<MalNode> transduce(MalList args) {
@@ -731,7 +749,7 @@ interface Core {
     def("apply", 2, MANY, Core::apply),
     def("map", 1, 2, Core::map),
     def("filter", 1, 2, Core::filter),
-    def("take", 1, 1, Core::take),
+    def("take", 1, 2, Core::take),
     def("transduce", 4, 4, Core::transduce),
     def("comp", 1, MANY, Core::comp),
     def("nil?", 1, 1, lambda(Core::isNil)),

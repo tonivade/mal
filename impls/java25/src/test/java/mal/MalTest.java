@@ -1007,6 +1007,21 @@ class MalTest {
         """));
 
     assertEquals("2", Step9.rep("@calls"));
+
+    // take as a regular function
+    assertEquals("(1 2 3)", Step9.rep("(take 3 [1 2 3 4 5])"));
+    assertEquals("()", Step9.rep("(take 0 [1 2 3 4 5])"));
+    assertEquals("(1 2 3)", Step9.rep("(take 5 [1 2 3])"));
+
+    assertEquals("6", Step9.rep("""
+        (transduce
+          (comp
+            (map (fn* [x] (* x 2)))
+            (take 2))
+          +
+          0
+          [1 2 3 4 5])
+        """));
   }
 
   @Test
