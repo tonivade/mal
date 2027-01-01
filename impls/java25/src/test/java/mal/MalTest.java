@@ -1023,7 +1023,6 @@ class MalTest {
           [1 2 3 4 5])
         """));
 
-
     Step9.rep("(def! calls (atom 0))");
 
     assertEquals("0", Step9.rep("""
