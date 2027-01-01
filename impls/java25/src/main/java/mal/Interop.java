@@ -68,7 +68,9 @@ class Interop {
 
   static Class<?> resolveClass(String clazz) {
     try {
-      return Class.forName(clazz, true, Thread.currentThread().getContextClassLoader());
+      var classLoader = Thread.currentThread().getContextClassLoader();
+      return Class.forName(clazz, true,
+          classLoader != null ? classLoader : Interop.class.getClassLoader());
     } catch (ClassNotFoundException e) {
       throw new MalException("class not found " + clazz, e);
     } catch (LinkageError e) {

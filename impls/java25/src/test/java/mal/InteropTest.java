@@ -257,6 +257,22 @@ class InteropTest {
     }
   }
 
+  @Test
+  void fallsBackToInteropClassLoaderWhenContextClassLoaderIsNull() {
+    var current = Thread.currentThread().getContextClassLoader();
+
+    try {
+      Thread.currentThread().setContextClassLoader(null);
+
+      var clazz = Interop.resolveClass("mal.fixture.LoadedFixture");
+
+      assertEquals(LoadedFixture.class, clazz);
+      assertSame(Interop.class.getClassLoader(), clazz.getClassLoader());
+    } finally {
+      Thread.currentThread().setContextClassLoader(current);
+    }
+  }
+
   private static URL fixtureLocation() {
     return LoadedFixture.class
         .getProtectionDomain()
