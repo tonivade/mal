@@ -12,12 +12,18 @@ import static mal.MalNode.string;
 import static mal.MalNode.wrap;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.net.URL;
+import java.net.URLClassLoader;
 
 import org.junit.jupiter.api.Test;
 
 import mal.MalNode.MalWrapper;
+import mal.fixture.LoadedFixture;
 
 class InteropTest {
 
@@ -199,6 +205,63 @@ class InteropTest {
 
     assertEquals(number(3), first.apply(listOf(number(1), number(2))).run());
     assertEquals(number(7), second.apply(listOf(number(3), number(4))).run());
+  }
+
+  @Test
+  void resolvesClassUsingContextClassLoader() throws Exception {
+    var classLoader = new URLClassLoader(
+        new URL[] { fixtureLocation() },
+        ClassLoader.getPlatformClassLoader());
+
+    var current = Thread.currentThread().getContextClassLoader();
+
+    try {
+      Thread.currentThread().setContextClassLoader(classLoader);
+
+      var clazz = Interop.resolveClass("mal.fixture.LoadedFixture");
+
+      assertEquals("mal.fixture.LoadedFixture", clazz.getName());
+      assertSame(classLoader, clazz.getClassLoader());
+    } finally {
+      Thread.currentThread().setContextClassLoader(current);
+      classLoader.close();
+    }
+  }
+
+  @Test
+  void resolvesSameClassNameUsingDifferentContextClassLoaders() throws Exception {
+    var firstLoader = new URLClassLoader(
+        new URL[] { fixtureLocation() },
+        ClassLoader.getPlatformClassLoader());
+
+    var secondLoader = new URLClassLoader(
+        new URL[] { fixtureLocation() },
+        ClassLoader.getPlatformClassLoader());
+
+    var current = Thread.currentThread().getContextClassLoader();
+
+    try {
+      Thread.currentThread().setContextClassLoader(firstLoader);
+      var first = Interop.resolveClass("mal.fixture.LoadedFixture");
+
+      Thread.currentThread().setContextClassLoader(secondLoader);
+      var second = Interop.resolveClass("mal.fixture.LoadedFixture");
+
+      assertEquals(first.getName(), second.getName());
+      assertNotSame(first, second);
+      assertNotSame(first.getClassLoader(), second.getClassLoader());
+    } finally {
+      Thread.currentThread().setContextClassLoader(current);
+      firstLoader.close();
+      secondLoader.close();
+    }
+  }
+
+  private static URL fixtureLocation() {
+    return LoadedFixture.class
+        .getProtectionDomain()
+        .getCodeSource()
+        .getLocation();
   }
 
   static class Fixture {
