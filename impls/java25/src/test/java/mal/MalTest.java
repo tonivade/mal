@@ -901,6 +901,51 @@ class MalTest {
     assertEquals("true", Step9.rep("(= {:a 11 :b 22} (hash-map :b 22 :a 11))"));
     assertEquals("true", Step9.rep("(= {:a [11 22]} {:a (list 11 22)})"));
     assertEquals("false", Step9.rep("(= {} [])"));
+
+    // map as transducer
+    assertEquals("30", Step9.rep("""
+        (transduce
+          (map (fn* [x] (* x 2)))
+          +
+          0
+          [1 2 3 4 5])
+        """));
+
+    // filter as transducer
+    assertEquals("12", Step9.rep("""
+        (transduce
+          (filter (fn* [x] (> x 2)))
+          +
+          0
+          [1 2 3 4 5])
+        """));
+
+    // filter rejects every element
+    assertEquals("0", Step9.rep("""
+        (transduce
+          (filter (fn* [x] (> x 10)))
+          +
+          0
+          [1 2 3 4 5])
+        """));
+
+    // empty collection
+    assertEquals("0", Step9.rep("""
+        (transduce
+          (filter (fn* [x] (> x 2)))
+          +
+          0
+          [])
+        """));
+
+    assertEquals("(3 4 5)", Step9.rep(
+        "(filter (fn* [x] (> x 2)) [1 2 3 4 5])"));
+
+    assertEquals("()", Step9.rep(
+        "(filter (fn* [x] (> x 10)) [1 2 3 4 5])"));
+
+    assertEquals("7", Step9.rep(
+        "(transduce (filter (fn* [x] (> x 2))) + 0 [1 2 3 4])"));
   }
 
   @Test
