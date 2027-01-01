@@ -392,7 +392,7 @@ interface Core {
     var function = (MalWithLambda) args.get(0);
 
     if (args.size() == 1) {
-      return done(mapTransducer(function));
+      return done(Transducer.map(function));
     }
 
     var seq = toSeq(args.get(1));
@@ -402,49 +402,16 @@ interface Core {
     return done(mapLazy(function, seq));
   }
 
-  private static MalTransducer mapTransducer(MalWithLambda function) {
-    return transducer(reducer -> new Reducer() {
-      @Override
-      public Trampoline<Step> step(MalNode accumulator, MalNode value) {
-        return function.apply(listOf(value)).flatMap(mapped -> reducer.step(accumulator, mapped));
-      }
-
-      @Override
-      public Trampoline<MalNode> complete(MalNode accumulator) {
-        return reducer.complete(accumulator);
-      }
-    });
-  }
-
   static Trampoline<MalNode> filter(MalList args) {
     var predicate = (MalWithLambda) args.get(0);
 
     if (args.size() == 1) {
-      return done(filterTransducer(predicate));
+      return done(Transducer.filter(predicate));
     }
 
     var sequence = toSeq(args.get(1));
 
     return done(filterLazy(predicate, sequence));
-  }
-
-  private static MalTransducer filterTransducer(MalWithLambda predicate) {
-    return transducer(reducer -> new Reducer() {
-      @Override
-      public Trampoline<Step> step(MalNode accumulator, MalNode value) {
-        return predicate.apply(listOf(value)).flatMap(result -> {
-          if (Evaluator.isTruthy(result)) {
-            return reducer.step(accumulator, value);
-          }
-          return done(Reducer.next(accumulator));
-        });
-      }
-
-      @Override
-      public Trampoline<MalNode> complete(MalNode accumulator) {
-        return reducer.complete(accumulator);
-      }
-    });
   }
 
   private static MalNode mapLazy(MalWithLambda function, MalSequence elements) {
@@ -478,6 +445,16 @@ interface Core {
     }
 
     return EMPTY_LIST;
+  }
+
+  static Trampoline<MalNode> take(MalList args) {
+    var count = ((MalNumber) args.get(0)).asLong();
+
+    if (count < 0) {
+      throw new MalException("take: count must be non-negative");
+    }
+
+    return done(Transducer.take(count));
   }
 
   static Trampoline<MalNode> transduce(MalList args) {
@@ -754,6 +731,7 @@ interface Core {
     def("apply", 2, MANY, Core::apply),
     def("map", 1, 2, Core::map),
     def("filter", 1, 2, Core::filter),
+    def("take", 1, 1, Core::take),
     def("transduce", 4, 4, Core::transduce),
     def("comp", 1, MANY, Core::comp),
     def("nil?", 1, 1, lambda(Core::isNil)),
