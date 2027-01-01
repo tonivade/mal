@@ -569,12 +569,12 @@ interface Core {
     return done(transducer(reducer -> {
       MalNode result = reducer;
 
-      for (var i = transducers.size() - 1; i >= 0; i--) {
+      for (var current : transducers.reversed()) {
         if (result instanceof MalReduced) {
           return result;
         }
 
-        result = transducers.get(i)
+        result = current
             .apply(listOf((MalWithLambda) result))
             .run();
       }
