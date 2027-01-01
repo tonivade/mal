@@ -1052,17 +1052,20 @@ class MalTest {
           [1 2 3])
         """));
 
-    assertEquals("0", Step9.rep("@calls"));
-
     assertEquals("0", Step9.rep("""
         (transduce
           (comp
-            (filter (fn* [x] true))
+            (filter (fn* [x]
+              (do
+                (swap! calls (fn* [n] (+ n 1)))
+                true)))
             (take 0))
           +
           0
           [1 2 3])
         """));
+
+    assertEquals("0", Step9.rep("@calls"));
   }
 
   @Test
