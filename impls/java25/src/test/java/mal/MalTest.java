@@ -1354,6 +1354,11 @@ class MalTest {
           (map (fn* [x] (* x 2)))
           [1 2 3])
         """));
+    assertEquals("(6 4 2)", Step9.rep("""
+        (into '()
+          (map (fn* [x] (* x 2)))
+          [1 2 3])
+        """));
 
     assertEquals("[4 6]", Step9.rep("""
         (into []
