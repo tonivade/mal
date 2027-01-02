@@ -7,9 +7,11 @@ package mal;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.util.function.Supplier;
+
 import org.junit.jupiter.api.Test;
 
 class MalTest {
@@ -901,6 +903,521 @@ class MalTest {
     assertEquals("true", Step9.rep("(= {:a 11 :b 22} (hash-map :b 22 :a 11))"));
     assertEquals("true", Step9.rep("(= {:a [11 22]} {:a (list 11 22)})"));
     assertEquals("false", Step9.rep("(= {} [])"));
+
+    // map as transducer
+    assertEquals("30", Step9.rep("""
+        (transduce
+          (map (fn* [x] (* x 2)))
+          +
+          0
+          [1 2 3 4 5])
+        """));
+
+    // filter as transducer
+    assertEquals("12", Step9.rep("""
+        (transduce
+          (filter (fn* [x] (> x 2)))
+          +
+          0
+          [1 2 3 4 5])
+        """));
+
+    // filter rejects every element
+    assertEquals("0", Step9.rep("""
+        (transduce
+          (filter (fn* [x] (> x 10)))
+          +
+          0
+          [1 2 3 4 5])
+        """));
+
+    // empty collection
+    assertEquals("0", Step9.rep("""
+        (transduce
+          (filter (fn* [x] (> x 2)))
+          +
+          0
+          [])
+        """));
+
+    assertEquals("(3 4 5)", Step9.rep(
+        "(filter (fn* [x] (> x 2)) [1 2 3 4 5])"));
+
+    assertEquals("()", Step9.rep(
+        "(filter (fn* [x] (> x 10)) [1 2 3 4 5])"));
+
+    assertEquals("7", Step9.rep(
+        "(transduce (filter (fn* [x] (> x 2))) + 0 [1 2 3 4])"));
+
+    assertEquals("24", Step9.rep("""
+        (transduce
+          (comp
+            (map (fn* [x] (* x 2)))
+            (filter (fn* [x] (> x 5))))
+          +
+          0
+          [1 2 3 4 5])
+        """));
+
+    assertEquals("0", Step9.rep("""
+        (transduce
+          (comp
+            (filter (fn* [x] (> x 5)))
+            (map (fn* [x] (* x 2))))
+          +
+          0
+          [1 2 3 4 5])
+        """));
+
+    assertEquals("6", Step9.rep("""
+        (transduce
+          (take 3)
+          +
+          0
+          [1 2 3 4 5])
+        """));
+
+    assertEquals("0", Step9.rep("""
+        (transduce
+          (take 0)
+          +
+          0
+          [1 2 3 4 5])
+        """));
+
+    assertEquals("6", Step9.rep("""
+        (transduce
+          (take 5)
+          +
+          0
+          [1 2 3])
+        """));
+
+    Step9.rep("(def! calls (atom 0))");
+
+    assertEquals("3", Step9.rep("""
+        (transduce
+          (comp
+            (map (fn* [x]
+              (do
+                (swap! calls (fn* [n] (+ n 1)))
+                x)))
+            (take 2))
+          +
+          0
+          [1 2 3 4 5])
+        """));
+
+    assertEquals("2", Step9.rep("@calls"));
+
+    // take as a regular function
+    assertEquals("(1 2 3)", Step9.rep("(take 3 [1 2 3 4 5])"));
+    assertEquals("()", Step9.rep("(take 0 [1 2 3 4 5])"));
+    assertEquals("(1 2 3)", Step9.rep("(take 5 [1 2 3])"));
+
+    assertEquals("6", Step9.rep("""
+        (transduce
+          (comp
+            (map (fn* [x] (* x 2)))
+            (take 2))
+          +
+          0
+          [1 2 3 4 5])
+        """));
+
+    Step9.rep("(def! calls (atom 0))");
+
+    assertEquals("0", Step9.rep("""
+        (transduce
+          (comp
+            (map (fn* [x]
+              (do
+                (swap! calls (fn* [n] (+ n 1)))
+                x)))
+            (take 0))
+          +
+          0
+          [1 2 3])
+        """));
+
+    assertEquals("0", Step9.rep("""
+        (transduce
+          (comp
+            (take 0)
+            (map (fn* [x]
+              (do
+                (swap! calls (fn* [n] (+ n 1)))
+                x))))
+          +
+          0
+          [1 2 3])
+        """));
+
+    assertEquals("0", Step9.rep("""
+        (transduce
+          (comp
+            (filter (fn* [x]
+              (do
+                (swap! calls (fn* [n] (+ n 1)))
+                true)))
+            (take 0))
+          +
+          0
+          [1 2 3])
+        """));
+
+    assertEquals("2", Step9.rep("@calls"));
+
+    Step9.rep("""
+        (def! double-transducer
+          (fn* [rf]
+            (reducing-fn
+              (fn* [acc x] (rf acc (* x 2)))
+              (fn* [acc] (rf acc)))))
+            """);
+
+    assertEquals("20", Step9.rep("(transduce double-transducer + 0 [1 2 3 4])"));
+
+    Step9.rep("""
+        (def! stop-at-three
+          (fn* [rf]
+            (reducing-fn
+              (fn* [acc x]
+                (if (> x 3)
+                  (reduced acc)
+                  (rf acc x)))
+              (fn* [acc] (rf acc)))))
+            """);
+
+    assertEquals("6", Step9.rep("(transduce stop-at-three + 0 [1 2 3 4 5])"));
+
+    Step9.rep("""
+        (def! evens
+          (fn* [rf]
+            (reducing-fn
+              (fn* [acc x]
+                (if (= (% x 2) 0)
+                  (rf acc x)
+                  acc))
+              (fn* [acc] (rf acc)))))
+            """);
+
+    assertEquals("12", Step9.rep("(transduce evens + 0 [1 2 3 4 5 6])"));
+
+    Step9.rep("(def! calls (atom 0))");
+
+    assertEquals("6", Step9.rep("""
+        (transduce
+          (map (fn* [x] x))
+          (fn* [acc x]
+            (do
+              (swap! calls (fn* [n] (+ n 1)))
+              (if (> x 3)
+                (reduced acc)
+                (+ acc x))))
+          0
+          [1 2 3 4 5 6])
+        """));
+
+    assertEquals("4", Step9.rep("@calls"));
+
+    Step9.rep("(def! calls (atom 0))");
+
+    assertEquals("10", Step9.rep("""
+        (transduce
+          (comp
+            (map (fn* [x] (* x 2)))
+            (filter (fn* [x] (> x 2))))
+          (fn* [acc x]
+            (do
+              (swap! calls (fn* [n] (+ n 1)))
+              (if (> x 6)
+                (reduced acc)
+                (+ acc x))))
+          0
+          [1 2 3 4 5 6])
+        """));
+
+    assertEquals("3", Step9.rep("@calls"));
+
+    assertEquals("(1 2 3)", Step9.rep(
+        "(remove (fn* [x] (> x 3)) [1 2 3 4 5])"));
+
+    assertEquals("()", Step9.rep(
+        "(remove (fn* [x] true) [1 2 3])"));
+
+    assertEquals("6", Step9.rep(
+        "(transduce (remove (fn* [x] (> x 3))) + 0 [1 2 3 4 5])"));
+
+    assertEquals("(3 4 5)", Step9.rep("(drop 2 [1 2 3 4 5])"));
+    assertEquals("(1 2 3)", Step9.rep("(drop 0 [1 2 3])"));
+    assertEquals("()", Step9.rep("(drop 5 [1 2 3])"));
+
+    assertEquals("12", Step9.rep("(transduce (drop 2) + 0 [1 2 3 4 5])"));
+
+    Step9.rep("(def! calls (atom 0))");
+
+    assertEquals("12", Step9.rep("""
+        (transduce
+          (drop 2)
+          (fn* [acc x]
+            (do
+              (swap! calls (fn* [n] (+ n 1)))
+              (+ acc x)))
+          0
+          [1 2 3 4 5])
+        """));
+
+    assertEquals("3", Step9.rep("@calls"));
+
+    assertEquals("12", Step9.rep("""
+        (transduce
+          (take 3)
+          +
+          0
+          (map (fn* [x] (* x 2)) [1 2 3 4 5]))
+        """));
+
+    Step9.rep("(def! ones (fn* [] (lazy-seq (cons 1 (ones)))))");
+
+    assertEquals("5", Step9.rep("""
+        (transduce
+          (take 5)
+          +
+          0
+          (ones))
+        """));
+
+    Step9.rep("(def! drop-two (drop 2))");
+
+    assertEquals("12", Step9.rep("(transduce drop-two + 0 [1 2 3 4 5])"));
+    assertEquals("70", Step9.rep("(transduce drop-two + 0 [10 20 30 40])"));
+
+    assertEquals("12", Step9.rep("""
+        (transduce
+          (comp
+            (map (fn* [x] (* x 2)))
+            (filter (fn* [x] (> x 2)))
+            (map (fn* [x] (+ x 1))))
+          (fn* [acc x]
+            (if (> x 7)
+              (reduced acc)
+              (+ acc x)))
+          0
+          [1 2 3 4 5 6])
+        """));
+
+    assertEquals("[[1 2] [3 4] [5]]",
+        Step9.rep("(transduce (partition-all 2) conj [] [1 2 3 4 5])"));
+    assertEquals("[[1 2] [3]]",
+        Step9.rep("(transduce (comp (take 3) (partition-all 2)) conj [] [1 2 3 4 5])"));
+
+    assertEquals("[[1 2]]", Step9.rep("""
+        (transduce
+          (comp (partition-all 2) (take 1))
+          conj
+          []
+          [1 2 3 4 5])
+        """));
+
+    assertEquals("[]", Step9.rep("""
+        (transduce
+          (comp (partition-all 2) (take 1))
+          conj
+          []
+          [])
+        """));
+
+    assertEquals("[[1 2]]", Step9.rep("""
+        (transduce
+          (comp (partition-all 3) (take 1))
+          conj
+          []
+          [1 2])
+        """));
+
+    Step9.rep("(def! completed (atom 0))");
+    Step9.rep("""
+        (def! tracking
+          (fn* [rf]
+            (reducing-fn
+              (fn* [acc x] (rf acc x))
+              (fn* [acc]
+                (do
+                  (swap! completed (fn* [n] (+ n 1)))
+                  (rf acc))))))
+        """);
+    assertEquals("6", Step9.rep("(transduce tracking + 0 [1 2 3])"));
+    assertEquals("1", Step9.rep("@completed"));
+
+    assertEquals("(1 2 3)", Step9.rep("(take-while (fn* [x] (< x 4)) [1 2 3 4 5])"));
+    assertEquals("(4 5)", Step9.rep("(drop-while (fn* [x] (< x 4)) [1 2 3 4 5])"));
+    assertEquals("()", Step9.rep("(take-while (fn* [x] (< x 4)) [])"));
+    assertEquals("()", Step9.rep("(drop-while (fn* [x] (< x 4)) [])"));
+    assertEquals("()", Step9.rep("(take-while (fn* [x] (< x 4)) [4 5 6])"));
+    assertEquals("(4 5 6)", Step9.rep("(drop-while (fn* [x] (< x 4)) [4 5 6])"));
+
+    assertEquals("[1 2 3]", Step9.rep("(transduce (take-while (fn* [x] (< x 4))) conj [] [1 2 3 4 5])"));
+    assertEquals("[4 5]", Step9.rep("(transduce (drop-while (fn* [x] (< x 4))) conj [] [1 2 3 4 5])"));
+
+    assertEquals("[3 4 5]", Step9.rep("""
+        (transduce
+          (comp
+            (drop-while (fn* [x] (< x 3)))
+            (take-while (fn* [x] (< x 6))))
+          conj
+          []
+          [1 2 3 4 5 6 7])
+        """));
+
+    // take-while: all elements satisfy the predicate
+    assertEquals("(1 2 3)", Step9.rep(
+        "(take-while (fn* [x] (< x 4)) [1 2 3])"));
+
+    // drop-while: all elements satisfy the predicate
+    assertEquals("()", Step9.rep(
+        "(drop-while (fn* [x] (< x 4)) [1 2 3])"));
+
+    // take-while stops evaluating the predicate after the first failure
+    Step9.rep("(def! calls (atom 0))");
+
+    assertEquals("(1 2)", Step9.rep("""
+        (take-while
+          (fn* [x]
+            (do
+              (swap! calls (fn* [n] (+ n 1)))
+              (< x 3)))
+          [1 2 3 4 5])
+        """));
+
+    assertEquals("3", Step9.rep("@calls"));
+
+    // drop-while stops evaluating the predicate after the first failure
+    Step9.rep("(def! calls (atom 0))");
+
+    assertEquals("(3 4 5)", Step9.rep("""
+        (drop-while
+          (fn* [x]
+            (do
+              (swap! calls (fn* [n] (+ n 1)))
+              (< x 3)))
+          [1 2 3 4 5])
+        """));
+
+    assertEquals("3", Step9.rep("@calls"));
+
+    // drop-while transducer can be reused without sharing state
+    Step9.rep("""
+        (def! drop-while-less-than-three
+          (drop-while (fn* [x] (< x 3))))
+        """);
+
+    assertEquals("3", Step9.rep(
+        "(transduce drop-while-less-than-three + 0 [1 2 3])"));
+
+    assertEquals("30", Step9.rep(
+        "(transduce drop-while-less-than-three + 0 [10 20])"));
+
+    // completion is called exactly once after take-while stops early
+    Step9.rep("(def! completed (atom 0))");
+
+    Step9.rep("""
+        (def! tracking-completion
+          (fn* [rf]
+            (reducing-fn
+              (fn* [acc x] (rf acc x))
+              (fn* [acc]
+                (do
+                  (swap! completed (fn* [n] (+ n 1)))
+                  (rf acc))))))
+        """);
+
+    assertEquals("6", Step9.rep("""
+        (transduce
+          (comp
+            (take-while (fn* [x] (< x 4)))
+            tracking-completion)
+          +
+          0
+          [1 2 3 4 5])
+        """));
+
+    assertEquals("1", Step9.rep("@completed"));
+
+ // into without transducer
+    assertEquals("[1 2 3]", Step9.rep("(into [] [1 2 3])"));
+    assertEquals("(3 2 1)", Step9.rep("(into '() [1 2 3])"));
+
+    // into with transducer
+    assertEquals("[2 4 6]", Step9.rep("""
+        (into []
+          (map (fn* [x] (* x 2)))
+          [1 2 3])
+        """));
+    assertEquals("(6 4 2)", Step9.rep("""
+        (into '()
+          (map (fn* [x] (* x 2)))
+          [1 2 3])
+        """));
+
+    assertEquals("[4 6]", Step9.rep("""
+        (into []
+          (comp
+            (map (fn* [x] (* x 2)))
+            (filter (fn* [x] (> x 2))))
+          [1 2 3])
+        """));
+
+    // empty collection
+    assertEquals("[]", Step9.rep("(into [] [])"));
+    assertEquals("()", Step9.rep("(into '() [])"));
+
+    // take with transducer
+    assertEquals("[1 2]", Step9.rep("""
+        (into []
+          (take 2)
+          [1 2 3 4])
+        """));
+
+    assertThrows(MalException.class, () -> Step9.rep("(into 42 [])"));
+    assertThrows(MalException.class, () -> Step9.rep("(into 42 [1])"));
+
+    // reduce with initial value
+    assertEquals("10", Step9.rep("(reduce + 0 [1 2 3 4])"));
+    assertEquals("10", Step9.rep("(reduce + 0 (list 1 2 3 4))"));
+
+    // reduce without initial value
+    assertEquals("10", Step9.rep("(reduce + [1 2 3 4])"));
+
+    // empty collection with initial value
+    assertEquals("0", Step9.rep("(reduce + 0 [])"));
+
+    // empty collection without initial value invokes reducer with zero arguments
+    assertEquals("42", Step9.rep("(reduce (fn* [] 42) [])"));
+
+    // single element without initial value
+    assertEquals("42", Step9.rep("(reduce + [42])"));
+
+    // early termination with reduced
+    assertEquals("6", Step9.rep("""
+        (reduce
+          (fn* [acc x]
+            (if (> x 3)
+              (reduced acc)
+              (+ acc x)))
+          0
+          [1 2 3 4 5])
+        """));
+
+    // early termination without initial value
+    assertEquals("6", Step9.rep("""
+        (reduce
+          (fn* [acc x]
+            (if (> x 3)
+              (reduced acc)
+              (+ acc x)))
+          [1 2 3 4 5])
+        """));
   }
 
   @Test
@@ -1011,8 +1528,6 @@ class MalTest {
   void stepB() {
     StepA.rep("(def! ones (fn* [] (lazy-seq (cons 1 (ones)))))");
     StepA.rep("(def! range (fn* [n] (lazy-seq (cons n (range (+ n 1))))))");
-    StepA.rep("(def! take (fn* [i xs] (lazy-seq (if (empty? xs) xs (if (> i 0) (cons (first xs) (take (- i 1) (rest xs))) (list))))))");
-    StepA.rep("(def! drop (fn* [i xs] (lazy-seq (if (empty? xs) xs (if (> i 0) (drop (- i 1) (rest xs)) xs)))))");
 
     assertThrows(MalException.class, () -> StepA.rep("(lazy-seq nil)"));
     assertThrows(MalException.class, () -> StepA.rep("(lazy-seq 1)"));
@@ -1047,6 +1562,8 @@ class MalTest {
 
     assertThrows(MalException.class, () -> StepA.rep("(count (lazy-seq (+ 1 2)))"));
     assertThrows(MalException.class, () -> StepA.rep("(def! x (lazy-seq (first x)))"));
+
+    assertEquals("15", StepA.rep("(reduce + 0 (take 5 (range 1)))"));
   }
 
   @Test

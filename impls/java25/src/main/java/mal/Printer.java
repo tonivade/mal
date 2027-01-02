@@ -20,6 +20,7 @@ import mal.MalNode.MalKeyword;
 import mal.MalNode.MalMacro;
 import mal.MalNode.MalMap;
 import mal.MalNode.MalNumber;
+import mal.MalNode.MalReduced;
 import mal.MalNode.MalSequence;
 import mal.MalNode.MalString;
 import mal.MalNode.MalSymbol;
@@ -58,6 +59,7 @@ class Printer {
         case MalFunction _ -> done("#function");
         case MalMacro _ -> done("#function");
         case MalFiber _ -> done("#fiber");
+        case MalReduced _ -> done("#reduced");
         case MalWrapper(var wrapped, _) when !pretty -> done(wrapped.toString());
         case MalWrapper(var wrapped, _) -> done("\"" + escape(wrapped.toString()) + "\"");
         case MalError(var exception, _) when exception instanceof MalException malException -> done(malException.getMessage(pretty));

@@ -761,6 +761,10 @@ public sealed interface MalNode {
 
   record MalFunction(MalLambda lambda, MalNode meta) implements MalWithLambda {
 
+    public MalFunction {
+      requireNonNull(lambda);
+    }
+
     public MalMacro toMacro() {
       return new MalMacro(lambda, null);
     }
@@ -773,14 +777,35 @@ public sealed interface MalNode {
 
   record MalMacro(MalLambda lambda, MalNode meta) implements MalWithLambda {
 
+    public MalMacro {
+      requireNonNull(lambda);
+    }
+
     @Override
     public MalMacro withMeta(MalNode meta) {
       return new MalMacro(lambda, meta);
     }
   }
 
+  record MalReduced(MalNode value) implements MalNode {
+
+    public MalReduced {
+      requireNonNull(value);
+    }
+
+    @Override
+    public MalNode meta() {
+      return NIL;
+    }
+
+    @Override
+    public MalNode withMeta(MalNode meta) {
+      throw new MalException("with-meta: not supported for reduced");
+    }
+  }
+
   static MalError error(Exception exception) {
-    return new MalError(exception, null);
+    return new MalError(exception, NIL);
   }
 
   static MalMap map(MalNode...tokens) {
@@ -799,15 +824,15 @@ public sealed interface MalNode {
     if (map.isEmpty()) {
       return EMPTY_MAP;
     }
-    return new MalMap(HashTreePMap.from(map), null);
+    return new MalMap(HashTreePMap.from(map), NIL);
   }
 
   static MalCons cons(MalNode first, MalSequence rest) {
-    return new MalCons(first, rest, null);
+    return new MalCons(first, rest, NIL);
   }
 
   static MalLazy lazy(Supplier<MalNode> thunk) {
-    return new MalLazy(thunk, null);
+    return new MalLazy(thunk, NIL);
   }
 
   static MalFiber fork(Supplier<MalNode> task, Executor executor) {
@@ -821,7 +846,7 @@ public sealed interface MalNode {
   }
 
   static MalWrapper wrap(Object o) {
-    return new MalWrapper(o, null);
+    return new MalWrapper(o, NIL);
   }
 
   static MalVector vectorOf(MalNode...tokens) {
@@ -842,7 +867,7 @@ public sealed interface MalNode {
     if (tokens.isEmpty()) {
       return EMPTY_VECTOR;
     }
-    return new MalVector(persistent(tokens), null);
+    return new MalVector(persistent(tokens), NIL);
   }
 
   static MalList listOf(MalNode...tokens) {
@@ -863,7 +888,7 @@ public sealed interface MalNode {
     if (tokens.isEmpty()) {
       return EMPTY_LIST;
     }
-    return new MalList(persistent(tokens), null);
+    return new MalList(persistent(tokens), NIL);
   }
 
   static MalConstant bool(boolean value) {
@@ -874,7 +899,7 @@ public sealed interface MalNode {
     if (value >= -128 && value < 128) {
       return MalNumber.CACHE[(int) value + 128];
     }
-    return new MalNumber(value, null);
+    return new MalNumber(value, NIL);
   }
 
   static MalNumber number(double value) {
@@ -882,15 +907,15 @@ public sealed interface MalNode {
   }
 
   static MalString string(String value) {
-    return new MalString(value, null);
+    return new MalString(value, NIL);
   }
 
   static MalKeyword keyword(String value) {
-    return new MalKeyword(value, null);
+    return new MalKeyword(value, NIL);
   }
 
   static MalSymbol symbol(String name) {
-    return new MalSymbol(name, null);
+    return new MalSymbol(name, NIL);
   }
 
   static MalAtom atom(MalNode value) {
@@ -902,7 +927,11 @@ public sealed interface MalNode {
   }
 
   static MalFunction function(MalLambda lambda) {
-    return new MalFunction(lambda, null);
+    return new MalFunction(lambda, NIL);
+  }
+
+  static MalReduced reduced(MalNode value) {
+    return new MalReduced(value);
   }
 
   static boolean equals(MalNode first, MalNode second) {
