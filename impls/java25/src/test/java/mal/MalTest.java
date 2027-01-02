@@ -1343,6 +1343,36 @@ class MalTest {
         """));
 
     assertEquals("1", Step9.rep("@completed"));
+
+ // into without transducer
+    assertEquals("[1 2 3]", Step9.rep("(into [] [1 2 3])"));
+    assertEquals("(3 2 1)", Step9.rep("(into '() [1 2 3])"));
+
+    // into with transducer
+    assertEquals("[2 4 6]", Step9.rep("""
+        (into []
+          (map (fn* [x] (* x 2)))
+          [1 2 3])
+        """));
+
+    assertEquals("[4 6]", Step9.rep("""
+        (into []
+          (comp
+            (map (fn* [x] (* x 2)))
+            (filter (fn* [x] (> x 2))))
+          [1 2 3])
+        """));
+
+    // empty collection
+    assertEquals("[]", Step9.rep("(into [] [])"));
+    assertEquals("()", Step9.rep("(into '() [])"));
+
+    // take with transducer
+    assertEquals("[1 2]", Step9.rep("""
+        (into []
+          (take 2)
+          [1 2 3 4])
+        """));
   }
 
   @Test

@@ -764,6 +764,25 @@ interface Core {
         acc -> complete(onComplete, acc));
   }
 
+  static Trampoline<MalNode> into(MalList args) {
+    var target = args.get(0);
+
+    MalWithLambda transducer;
+    MalNode collection;
+
+    if (args.size() == 2) {
+      transducer = function(rfArgs -> done(rfArgs.get(0)));
+      collection = args.get(1);
+    } else {
+      transducer = (MalWithLambda) args.get(1);
+      collection = args.get(2);
+    }
+
+    var reducer = function(reducerArgs -> done(conj(reducerArgs)));
+
+    return transduce(listOf(transducer, reducer, target, collection));
+  }
+
   static MalNode isNil(MalList args) {
     return bool(args.get(0).equals(NIL));
   }
@@ -1004,6 +1023,7 @@ interface Core {
     def("drop-while", 1, 2, Core::dropWhile),
     def("partition-all", 1, 2, Core::partitionAll),
     def("transduce", 4, 4, Core::transduce),
+    def("into", 2, 3, Core::into),
     def("comp", 1, MANY, Core::comp),
     def("reducing-fn", 2, 2, lambda(Core::newReducingFn)),
     def("nil?", 1, 1, lambda(Core::isNil)),
