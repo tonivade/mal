@@ -717,18 +717,31 @@ interface Core {
 
     return transducer.apply(listOf(base)).flatMap(result -> {
       if (result instanceof MalWithLambda rf) {
-        return reduce(sequence.iterator(), rf, init)
+        return reduceLoop(sequence.iterator(), rf, init)
             .flatMap(acc -> complete(rf, acc));
       }
       throw new MalException("transduce: invalid transducer result");
     });
   }
 
-  private static Trampoline<MalNode> reduce(
-      Iterator<MalNode> iterator,
-      MalWithLambda reducer,
-      MalNode accumulator) {
+  static Trampoline<MalNode> reduce(MalList args) {
+    var reducer = (MalWithLambda) args.get(0);
+    var collection = toSeq(args.get(args.size() - 1));
+    var iterator = collection.iterator();
 
+    if (args.size() == 3) {
+      return reduceLoop(iterator, reducer, args.get(1));
+    }
+
+    if (!iterator.hasNext()) {
+      return reducer.apply(EMPTY_LIST);
+    }
+
+    return reduceLoop(iterator, reducer, iterator.next());
+  }
+
+  private static Trampoline<MalNode> reduceLoop(
+      Iterator<MalNode> iterator, MalWithLambda reducer, MalNode accumulator) {
     return more(() -> {
       if (!iterator.hasNext()) {
         return done(accumulator);
@@ -739,7 +752,7 @@ interface Core {
       return reducer.apply(listOf(accumulator, value)).flatMap(result ->
           switch (result) {
             case MalReduced(var v) -> done(v);
-            default -> reduce(iterator, reducer, result);
+            default -> reduceLoop(iterator, reducer, result);
           });
     });
   }
@@ -1026,6 +1039,7 @@ interface Core {
     def("partition-all", 1, 2, Core::partitionAll),
     def("transduce", 4, 4, Core::transduce),
     def("into", 2, 3, Core::into),
+    def("reduce", 2, 3, Core::reduce),
     def("comp", 1, MANY, Core::comp),
     def("reducing-fn", 2, 2, lambda(Core::newReducingFn)),
     def("nil?", 1, 1, lambda(Core::isNil)),

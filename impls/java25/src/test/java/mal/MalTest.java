@@ -1381,6 +1381,42 @@ class MalTest {
 
     assertThrows(MalException.class, () -> Step9.rep("(into 42 [])"));
     assertThrows(MalException.class, () -> Step9.rep("(into 42 [1])"));
+
+    // reduce with initial value
+    assertEquals("10", Step9.rep("(reduce + 0 [1 2 3 4])"));
+
+    // reduce without initial value
+    assertEquals("10", Step9.rep("(reduce + [1 2 3 4])"));
+
+    // empty collection with initial value
+    assertEquals("0", Step9.rep("(reduce + 0 [])"));
+
+    // empty collection without initial value invokes reducer with zero arguments
+    assertEquals("42", Step9.rep("(reduce (fn* [] 42) [])"));
+
+    // single element without initial value
+    assertEquals("42", Step9.rep("(reduce + [42])"));
+
+    // early termination with reduced
+    assertEquals("6", Step9.rep("""
+        (reduce
+          (fn* [acc x]
+            (if (> x 3)
+              (reduced acc)
+              (+ acc x)))
+          0
+          [1 2 3 4 5])
+        """));
+
+    // early termination without initial value
+    assertEquals("6", Step9.rep("""
+        (reduce
+          (fn* [acc x]
+            (if (> x 3)
+              (reduced acc)
+              (+ acc x)))
+          [1 2 3 4 5])
+        """));
   }
 
   @Test
@@ -1525,6 +1561,8 @@ class MalTest {
 
     assertThrows(MalException.class, () -> StepA.rep("(count (lazy-seq (+ 1 2)))"));
     assertThrows(MalException.class, () -> StepA.rep("(def! x (lazy-seq (first x)))"));
+
+    assertEquals("15", StepA.rep("(reduce + 0 (take 5 (range 1)))"));
   }
 
   @Test
