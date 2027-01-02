@@ -588,20 +588,29 @@ interface Core {
   static Trampoline<MalNode> transduce(MalList args) {
     var transducer = (MalWithLambda) args.get(0);
     var reducingFunction = (MalWithLambda) args.get(1);
-    var accumulator = args.get(2);
-    var sequence = toSeq(args.get(3));
+
+    MalWithLambda completion = args.size() == 5
+        ? (MalWithLambda) args.get(2)
+        : function(completionArgs -> done(completionArgs.get(0)));
+
+    var accumulator = args.get(args.size() == 5 ? 3 : 2);
+    var sequence = toSeq(args.get(args.size() == 5 ? 4 : 3));
 
     var reducer = function(stepArgs ->
         reducingFunction.apply(stepArgs));
 
-    return transducer.apply(listOf(reducer)).flatMap(transformed ->
-        switch (transformed) {
-          case MalReduced _ -> done(accumulator);
-          case MalWithLambda reducing ->
-              reduce(sequence.iterator(), reducing, accumulator);
-          default -> throw new MalException(
-              "transduce: invalid transducer result");
-        });
+    return transducer.apply(listOf(reducer)).flatMap(transformed -> {
+      if (transformed instanceof MalReduced) {
+        return completion.apply(listOf(accumulator));
+      }
+
+      if (transformed instanceof MalWithLambda reducing) {
+        return reduce(sequence.iterator(), reducing, accumulator)
+            .flatMap(result -> completion.apply(listOf(result)));
+      }
+
+      throw new MalException("transduce: invalid transducer result");
+    });
   }
 
   private static Trampoline<MalNode> reduce(
@@ -878,7 +887,7 @@ interface Core {
     def("remove", 1, 2, Core::remove),
     def("take", 1, 2, Core::take),
     def("drop", 1, 2, Core::drop),
-    def("transduce", 4, 4, Core::transduce),
+    def("transduce", 4, 5, Core::transduce),
     def("comp", 1, MANY, Core::comp),
     def("nil?", 1, 1, lambda(Core::isNil)),
     def("true?", 1, 1, lambda(Core::isTrue)),

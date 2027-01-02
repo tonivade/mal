@@ -1199,6 +1199,42 @@ class MalTest {
           0
           [1 2 3 4 5 6])
         """));
+
+    assertEquals("[12]", Step9.rep("""
+        (transduce
+          (map (fn* [x] (* x 2)))
+          +
+          (fn* [acc] [acc])
+          0
+          [1 2 3])
+        """));
+
+    assertEquals("[12]", Step9.rep("""
+        (transduce
+          (map (fn* [x] (* x 2)))
+          +
+          (fn* [acc] [acc])
+          0
+          [1 2 3])
+        """));
+
+    assertEquals("[0]", Step9.rep("""
+        (transduce
+          (map (fn* [x] (* x 2)))
+          +
+          (fn* [acc] [acc])
+          0
+          [])
+        """));
+
+    assertEquals("[3]", Step9.rep("""
+        (transduce
+          (take 2)
+          +
+          (fn* [acc] [acc])
+          0
+          [1 2 3 4])
+        """));
   }
 
   @Test
