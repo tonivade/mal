@@ -1121,6 +1121,36 @@ class MalTest {
         """));
 
     assertEquals("3", Step9.rep("@calls"));
+
+    assertEquals("(1 2 3)", Step9.rep(
+        "(remove (fn* [x] (> x 3)) [1 2 3 4 5])"));
+
+    assertEquals("()", Step9.rep(
+        "(remove (fn* [x] true) [1 2 3])"));
+
+    assertEquals("6", Step9.rep(
+        "(transduce (remove (fn* [x] (> x 3))) + 0 [1 2 3 4 5])"));
+
+    assertEquals("(3 4 5)", Step9.rep("(drop 2 [1 2 3 4 5])"));
+    assertEquals("(1 2 3)", Step9.rep("(drop 0 [1 2 3])"));
+    assertEquals("()", Step9.rep("(drop 5 [1 2 3])"));
+
+    assertEquals("12", Step9.rep("(transduce (drop 2) + 0 [1 2 3 4 5])"));
+
+    Step9.rep("(def! calls (atom 0))");
+
+    assertEquals("12", Step9.rep("""
+        (transduce
+          (drop 2)
+          (fn* [acc x]
+            (do
+              (swap! calls (fn* [n] (+ n 1)))
+              (+ acc x)))
+          0
+          [1 2 3 4 5])
+        """));
+
+    assertEquals("3", Step9.rep("@calls"));
   }
 
   @Test

@@ -414,23 +414,42 @@ interface Core {
     var predicate = (MalWithLambda) args.get(0);
 
     if (args.size() == 1) {
-      return done(transducer(rf ->
-          function(stepArgs -> {
-            var acc = stepArgs.get(0);
-            var value = stepArgs.get(1);
-
-            return predicate.apply(listOf(value)).flatMap(result -> {
-              if (Evaluator.isTruthy(result)) {
-                return rf.apply(listOf(acc, value));
-              }
-              return done(acc);
-            });
-          })));
+      return done(filterTransducer(predicate));
     }
 
     var sequence = toSeq(args.get(1));
 
     return done(filterLazy(predicate, sequence));
+  }
+
+  static Trampoline<MalNode> remove(MalList args) {
+    var predicate = (MalWithLambda) args.get(0);
+
+    var inverse = function(
+        stepArgs -> predicate.apply(stepArgs).map(result -> bool(!Evaluator.isTruthy(result))));
+
+    if (args.size() == 1) {
+      return done(filterTransducer(inverse));
+    }
+
+    var sequence = toSeq(args.get(1));
+
+    return done(filterLazy(inverse, sequence));
+  }
+
+  static MalFunction filterTransducer(MalWithLambda predicate) {
+    return transducer(rf ->
+        function(stepArgs -> {
+          var acc = stepArgs.get(0);
+          var value = stepArgs.get(1);
+
+          return predicate.apply(listOf(value)).flatMap(result -> {
+            if (Evaluator.isTruthy(result)) {
+              return rf.apply(listOf(acc, value));
+            }
+            return done(acc);
+          });
+        }));
   }
 
   private static MalNode mapLazy(MalWithLambda function, MalSequence elements) {
@@ -522,6 +541,48 @@ interface Core {
     return MalNode.cons(
         sequence.head(),
         (MalSequence) takeLazy(count - 1, sequence.tail()));
+  }
+
+  static Trampoline<MalNode> drop(MalList args) {
+    var count = ((MalNumber) args.get(0)).asLong();
+
+    if (count < 0) {
+      throw new MalException("drop: count must be non-negative");
+    }
+
+    if (args.size() == 1) {
+      return done(transducer(rf -> {
+        var remaining = MalNode.atom(number(count));
+
+        return function(stepArgs -> {
+          var acc = stepArgs.get(0);
+          var value = stepArgs.get(1);
+          var left = ((MalNumber) remaining.getValue()).asLong();
+
+          if (left > 0) {
+            remaining.setValue(number(left - 1));
+            return done(acc);
+          }
+
+          return rf.apply(listOf(acc, value));
+        });
+      }));
+    }
+
+    return done(dropLazy(count, toSeq(args.get(1))));
+  }
+
+  private static MalNode dropLazy(long count, MalSequence sequence) {
+    return lazy(() -> dropStep(count, sequence.seq()));
+  }
+
+  private static MalNode dropStep(long count, MalSequence sequence) {
+    while (count > 0 && sequence != null) {
+      sequence = sequence.tail().seq();
+      count--;
+    }
+
+    return sequence != null ? sequence : EMPTY_LIST;
   }
 
   static Trampoline<MalNode> transduce(MalList args) {
@@ -814,7 +875,9 @@ interface Core {
     def("apply", 2, MANY, Core::apply),
     def("map", 1, 2, Core::map),
     def("filter", 1, 2, Core::filter),
+    def("remove", 1, 2, Core::remove),
     def("take", 1, 2, Core::take),
+    def("drop", 1, 2, Core::drop),
     def("transduce", 4, 4, Core::transduce),
     def("comp", 1, MANY, Core::comp),
     def("nil?", 1, 1, lambda(Core::isNil)),
