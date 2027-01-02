@@ -1269,6 +1269,80 @@ class MalTest {
           []
           [1 2 3 4 5 6 7])
         """));
+
+    // take-while: all elements satisfy the predicate
+    assertEquals("(1 2 3)", Step9.rep(
+        "(take-while (fn* [x] (< x 4)) [1 2 3])"));
+
+    // drop-while: all elements satisfy the predicate
+    assertEquals("()", Step9.rep(
+        "(drop-while (fn* [x] (< x 4)) [1 2 3])"));
+
+    // take-while stops evaluating the predicate after the first failure
+    Step9.rep("(def! calls (atom 0))");
+
+    assertEquals("(1 2)", Step9.rep("""
+        (take-while
+          (fn* [x]
+            (do
+              (swap! calls (fn* [n] (+ n 1)))
+              (< x 3)))
+          [1 2 3 4 5])
+        """));
+
+    assertEquals("3", Step9.rep("@calls"));
+
+    // drop-while stops evaluating the predicate after the first failure
+    Step9.rep("(def! calls (atom 0))");
+
+    assertEquals("(3 4 5)", Step9.rep("""
+        (drop-while
+          (fn* [x]
+            (do
+              (swap! calls (fn* [n] (+ n 1)))
+              (< x 3)))
+          [1 2 3 4 5])
+        """));
+
+    assertEquals("3", Step9.rep("@calls"));
+
+    // drop-while transducer can be reused without sharing state
+    Step9.rep("""
+        (def! drop-while-less-than-three
+          (drop-while (fn* [x] (< x 3))))
+        """);
+
+    assertEquals("3", Step9.rep(
+        "(transduce drop-while-less-than-three + 0 [1 2 3])"));
+
+    assertEquals("30", Step9.rep(
+        "(transduce drop-while-less-than-three + 0 [10 20])"));
+
+    // completion is called exactly once after take-while stops early
+    Step9.rep("(def! completed (atom 0))");
+
+    Step9.rep("""
+        (def! tracking-completion
+          (fn* [rf]
+            (reducing-fn
+              (fn* [acc x] (rf acc x))
+              (fn* [acc]
+                (do
+                  (swap! completed (fn* [n] (+ n 1)))
+                  (rf acc))))))
+        """);
+
+    assertEquals("6", Step9.rep("""
+        (transduce
+          (comp
+            (take-while (fn* [x] (< x 4)))
+            tracking-completion)
+          +
+          0
+          [1 2 3 4 5])
+        """));
+
+    assertEquals("1", Step9.rep("@completed"));
   }
 
   @Test
