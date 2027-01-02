@@ -765,7 +765,9 @@ interface Core {
   }
 
   static Trampoline<MalNode> into(MalList args) {
-    var target = args.get(0);
+    if (!(args.get(0) instanceof MalCollection target)) {
+      throw new MalException("invalid target value");
+    }
 
     MalWithLambda transducer;
     MalNode collection;

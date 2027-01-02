@@ -1373,6 +1373,9 @@ class MalTest {
           (take 2)
           [1 2 3 4])
         """));
+
+    assertThrows(MalException.class, () -> Step9.rep("(into 42 [])"));
+    assertThrows(MalException.class, () -> Step9.rep("(into 42 [1])"));
   }
 
   @Test
