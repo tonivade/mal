@@ -1076,6 +1076,17 @@ class MalTest {
     assertEquals("20", Step9.rep("(transduce double-transducer + 0 [1 2 3 4])"));
 
     Step9.rep("""
+        (def! stop-at-three
+          (fn* [rf]
+            (fn* [acc x]
+              (if (> x 3)
+                (reduced acc)
+                (rf acc x)))))
+            """);
+
+    assertEquals("6", Step9.rep("(transduce stop-at-three + 0 [1 2 3 4 5])"));
+
+    Step9.rep("""
         (def! evens
           (fn* [rf]
             (fn* [acc x]
@@ -1151,6 +1162,43 @@ class MalTest {
         """));
 
     assertEquals("3", Step9.rep("@calls"));
+
+    assertEquals("12", Step9.rep("""
+        (transduce
+          (take 3)
+          +
+          0
+          (map (fn* [x] (* x 2)) [1 2 3 4 5]))
+        """));
+
+    Step9.rep("(def! ones (fn* [] (lazy-seq (cons 1 (ones)))))");
+
+    assertEquals("5", Step9.rep("""
+        (transduce
+          (take 5)
+          +
+          0
+          (ones))
+        """));
+
+    Step9.rep("(def! drop-two (drop 2))");
+
+    assertEquals("12", Step9.rep("(transduce drop-two + 0 [1 2 3 4 5])"));
+    assertEquals("70", Step9.rep("(transduce drop-two + 0 [10 20 30 40])"));
+
+    assertEquals("9", Step9.rep("""
+        (transduce
+          (comp
+            (map (fn* [x] (* x 2)))
+            (filter (fn* [x] (> x 2)))
+            (map (fn* [x] (+ x 1))))
+          (fn* [acc x]
+            (if (> x 7)
+              (reduced acc)
+              (+ acc x)))
+          0
+          [1 2 3 4 5 6])
+        """));
   }
 
   @Test
@@ -1261,8 +1309,6 @@ class MalTest {
   void stepB() {
     StepA.rep("(def! ones (fn* [] (lazy-seq (cons 1 (ones)))))");
     StepA.rep("(def! range (fn* [n] (lazy-seq (cons n (range (+ n 1))))))");
-    StepA.rep("(def! take (fn* [i xs] (lazy-seq (if (empty? xs) xs (if (> i 0) (cons (first xs) (take (- i 1) (rest xs))) (list))))))");
-    StepA.rep("(def! drop (fn* [i xs] (lazy-seq (if (empty? xs) xs (if (> i 0) (drop (- i 1) (rest xs)) xs)))))");
 
     assertThrows(MalException.class, () -> StepA.rep("(lazy-seq nil)"));
     assertThrows(MalException.class, () -> StepA.rep("(lazy-seq 1)"));
