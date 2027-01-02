@@ -1211,6 +1211,44 @@ class MalTest {
         Step9.rep("(transduce (partition-all 2) conj [] [1 2 3 4 5])"));
     assertEquals("[[1 2] [3]]",
         Step9.rep("(transduce (comp (take 3) (partition-all 2)) conj [] [1 2 3 4 5])"));
+
+    assertEquals("[[1 2]]", Step9.rep("""
+        (transduce
+          (comp (partition-all 2) (take 1))
+          conj
+          []
+          [1 2 3 4 5])
+        """));
+
+    assertEquals("[]", Step9.rep("""
+        (transduce
+          (comp (partition-all 2) (take 1))
+          conj
+          []
+          [])
+        """));
+
+    assertEquals("[[1 2]]", Step9.rep("""
+        (transduce
+          (comp (partition-all 3) (take 1))
+          conj
+          []
+          [1 2])
+        """));
+
+    Step9.rep("(def! completed (atom 0))");
+    Step9.rep("""
+        (def! tracking
+          (fn* [rf]
+            (reducing-fn
+              (fn* [acc x] (rf acc x))
+              (fn* [acc]
+                (do
+                  (swap! completed (fn* [n] (+ n 1)))
+                  (rf acc))))))
+        """);
+    assertEquals("6", Step9.rep("(transduce tracking + 0 [1 2 3])"));
+    assertEquals("1", Step9.rep("@completed"));
   }
 
   @Test
