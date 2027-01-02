@@ -1384,6 +1384,7 @@ class MalTest {
 
     // reduce with initial value
     assertEquals("10", Step9.rep("(reduce + 0 [1 2 3 4])"));
+    assertEquals("10", Step9.rep("(reduce + 0 (list 1 2 3 4))"));
 
     // reduce without initial value
     assertEquals("10", Step9.rep("(reduce + [1 2 3 4])"));
