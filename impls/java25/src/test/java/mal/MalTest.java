@@ -1249,6 +1249,26 @@ class MalTest {
         """);
     assertEquals("6", Step9.rep("(transduce tracking + 0 [1 2 3])"));
     assertEquals("1", Step9.rep("@completed"));
+
+    assertEquals("(1 2 3)", Step9.rep("(take-while (fn* [x] (< x 4)) [1 2 3 4 5])"));
+    assertEquals("(4 5)", Step9.rep("(drop-while (fn* [x] (< x 4)) [1 2 3 4 5])"));
+    assertEquals("()", Step9.rep("(take-while (fn* [x] (< x 4)) [])"));
+    assertEquals("()", Step9.rep("(drop-while (fn* [x] (< x 4)) [])"));
+    assertEquals("()", Step9.rep("(take-while (fn* [x] (< x 4)) [4 5 6])"));
+    assertEquals("(4 5 6)", Step9.rep("(drop-while (fn* [x] (< x 4)) [4 5 6])"));
+
+    assertEquals("[1 2 3]", Step9.rep("(transduce (take-while (fn* [x] (< x 4))) conj [] [1 2 3 4 5])"));
+    assertEquals("[4 5]", Step9.rep("(transduce (drop-while (fn* [x] (< x 4))) conj [] [1 2 3 4 5])"));
+
+    assertEquals("[3 4 5]", Step9.rep("""
+        (transduce
+          (comp
+            (drop-while (fn* [x] (< x 3)))
+            (take-while (fn* [x] (< x 6))))
+          conj
+          []
+          [1 2 3 4 5 6 7])
+        """));
   }
 
   @Test

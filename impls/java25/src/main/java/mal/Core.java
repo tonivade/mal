@@ -35,6 +35,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -554,6 +555,86 @@ interface Core {
     return sequence != null ? sequence : EMPTY_LIST;
   }
 
+  static Trampoline<MalNode> takeWhile(MalList args) {
+    var predicate = (MalWithLambda) args.get(0);
+
+    if (args.size() == 1) {
+      return done(transducer(rf -> reducingFn(
+          (acc, value) -> predicate.apply(listOf(value)).flatMap(result ->
+              Evaluator.isTruthy(result)
+                  ? step(rf, acc, value)
+                  : done(MalNode.reduced(acc))),
+          acc -> complete(rf, acc))));
+    }
+
+    return done(takeWhileLazy(predicate, toSeq(args.get(1))));
+  }
+
+  private static MalNode takeWhileLazy(MalWithLambda predicate, MalSequence sequence) {
+    return lazy(() -> takeWhileStep(predicate, sequence.seq()));
+  }
+
+  private static MalNode takeWhileStep(MalWithLambda predicate, MalSequence sequence) {
+    if (sequence == null) {
+      return EMPTY_LIST;
+    }
+
+    var current = sequence.head();
+
+    if (!Evaluator.isTruthy(predicate.apply(listOf(current)).run())) {
+      return EMPTY_LIST;
+    }
+
+    return MalNode.cons(
+        current,
+        (MalSequence) takeWhileLazy(predicate, sequence.tail()));
+  }
+
+  static Trampoline<MalNode> dropWhile(MalList args) {
+    var predicate = (MalWithLambda) args.get(0);
+
+    if (args.size() == 1) {
+      return done(transducer(rf -> {
+        var dropping = new AtomicBoolean(true);
+        return reducingFn(
+            (acc, value) -> {
+              if (!dropping.get()) {
+                return step(rf, acc, value);
+              }
+
+              return predicate.apply(listOf(value)).flatMap(result -> {
+                if (Evaluator.isTruthy(result)) {
+                  return done(acc);
+                }
+
+                dropping.set(false);
+                return step(rf, acc, value);
+              });
+            },
+            acc -> complete(rf, acc));
+      }));
+    }
+
+    return done(dropWhileLazy(predicate, toSeq(args.get(1))));
+  }
+
+  private static MalNode dropWhileLazy(MalWithLambda predicate, MalSequence sequence) {
+    return lazy(() -> dropWhileStep(predicate, sequence.seq()));
+  }
+
+  private static MalNode dropWhileStep(MalWithLambda predicate, MalSequence sequence) {
+    var current = sequence;
+
+    while (current != null) {
+      if (!Evaluator.isTruthy(predicate.apply(listOf(current.head())).run())) {
+        return current;
+      }
+      current = current.tail().seq();
+    }
+
+    return EMPTY_LIST;
+  }
+
   static Trampoline<MalNode> partitionAll(MalList args) {
     var size = ((MalNumber) args.get(0)).asLong();
     if (size <= 0) {
@@ -572,7 +653,7 @@ interface Core {
             if (buffer.size() < size) {
               return done(acc);
             }
-            var chunk = vector(buffer);  // copia los elementos
+            var chunk = vector(buffer);
             buffer.clear();
             return step(rf, acc, chunk);
           },
@@ -919,6 +1000,8 @@ interface Core {
     def("remove", 1, 2, Core::remove),
     def("take", 1, 2, Core::take),
     def("drop", 1, 2, Core::drop),
+    def("take-while", 1, 2, Core::takeWhile),
+    def("drop-while", 1, 2, Core::dropWhile),
     def("partition-all", 1, 2, Core::partitionAll),
     def("transduce", 4, 4, Core::transduce),
     def("comp", 1, MANY, Core::comp),
