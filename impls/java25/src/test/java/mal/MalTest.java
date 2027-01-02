@@ -7,9 +7,11 @@ package mal;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.util.function.Supplier;
+
 import org.junit.jupiter.api.Test;
 
 class MalTest {
@@ -1064,13 +1066,14 @@ class MalTest {
           [1 2 3])
         """));
 
-    assertEquals("0", Step9.rep("@calls"));
+    assertEquals("2", Step9.rep("@calls"));
 
     Step9.rep("""
         (def! double-transducer
-            (fn* [rf]
-              (fn* [acc x]
-                (rf acc (* x 2)))))
+          (fn* [rf]
+            (reducing-fn
+              (fn* [acc x] (rf acc (* x 2)))
+              (fn* [acc] (rf acc)))))
             """);
 
     assertEquals("20", Step9.rep("(transduce double-transducer + 0 [1 2 3 4])"));
@@ -1078,10 +1081,12 @@ class MalTest {
     Step9.rep("""
         (def! stop-at-three
           (fn* [rf]
-            (fn* [acc x]
-              (if (> x 3)
-                (reduced acc)
-                (rf acc x)))))
+            (reducing-fn
+              (fn* [acc x]
+                (if (> x 3)
+                  (reduced acc)
+                  (rf acc x)))
+              (fn* [acc] (rf acc)))))
             """);
 
     assertEquals("6", Step9.rep("(transduce stop-at-three + 0 [1 2 3 4 5])"));
@@ -1089,10 +1094,12 @@ class MalTest {
     Step9.rep("""
         (def! evens
           (fn* [rf]
-            (fn* [acc x]
-              (if (= (% x 2) 0)
-                (rf acc x)
-                acc))))
+            (reducing-fn
+              (fn* [acc x]
+                (if (= (% x 2) 0)
+                  (rf acc x)
+                  acc))
+              (fn* [acc] (rf acc)))))
             """);
 
     assertEquals("12", Step9.rep("(transduce evens + 0 [1 2 3 4 5 6])"));
@@ -1200,51 +1207,10 @@ class MalTest {
           [1 2 3 4 5 6])
         """));
 
-    assertEquals("[12]", Step9.rep("""
-        (transduce
-          (map (fn* [x] (* x 2)))
-          +
-          (fn* [acc] [acc])
-          0
-          [1 2 3])
-        """));
-
-    assertEquals("[0]", Step9.rep("""
-        (transduce
-          (map (fn* [x] (* x 2)))
-          +
-          (fn* [acc] [acc])
-          0
-          [])
-        """));
-
-    assertEquals("[3]", Step9.rep("""
-        (transduce
-          (take 2)
-          +
-          (fn* [acc] [acc])
-          0
-          [1 2 3 4])
-        """));
-
-    Step9.rep("(def! completed (atom 0))");
-
-    assertEquals("[3]", Step9.rep("""
-        (transduce
-          (map (fn* [x] x))
-          (fn* [acc x]
-            (if (> x 2)
-              (reduced acc)
-              (+ acc x)))
-          (fn* [acc]
-            (do
-              (swap! completed (fn* [n] (+ n 1)))
-              [acc]))
-          0
-          [1 2 3 4])
-        """));
-
-    assertEquals("1", Step9.rep("@completed"));
+    assertEquals("[[1 2] [3 4] [5]]",
+        Step9.rep("(transduce (partition-all 2) conj [] [1 2 3 4 5])"));
+    assertEquals("[[1 2] [3]]",
+        Step9.rep("(transduce (comp (take 3) (partition-all 2)) conj [] [1 2 3 4 5])"));
   }
 
   @Test
