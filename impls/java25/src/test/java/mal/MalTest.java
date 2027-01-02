@@ -1209,15 +1209,6 @@ class MalTest {
           [1 2 3])
         """));
 
-    assertEquals("[12]", Step9.rep("""
-        (transduce
-          (map (fn* [x] (* x 2)))
-          +
-          (fn* [acc] [acc])
-          0
-          [1 2 3])
-        """));
-
     assertEquals("[0]", Step9.rep("""
         (transduce
           (map (fn* [x] (* x 2)))
@@ -1235,6 +1226,25 @@ class MalTest {
           0
           [1 2 3 4])
         """));
+
+    Step9.rep("(def! completed (atom 0))");
+
+    assertEquals("[3]", Step9.rep("""
+        (transduce
+          (map (fn* [x] x))
+          (fn* [acc x]
+            (if (> x 2)
+              (reduced acc)
+              (+ acc x)))
+          (fn* [acc]
+            (do
+              (swap! completed (fn* [n] (+ n 1)))
+              [acc]))
+          0
+          [1 2 3 4])
+        """));
+
+    assertEquals("1", Step9.rep("@completed"));
   }
 
   @Test
