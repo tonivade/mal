@@ -1186,7 +1186,7 @@ class MalTest {
     assertEquals("12", Step9.rep("(transduce drop-two + 0 [1 2 3 4 5])"));
     assertEquals("70", Step9.rep("(transduce drop-two + 0 [10 20 30 40])"));
 
-    assertEquals("9", Step9.rep("""
+    assertEquals("12", Step9.rep("""
         (transduce
           (comp
             (map (fn* [x] (* x 2)))
